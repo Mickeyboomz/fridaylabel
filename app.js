@@ -1468,6 +1468,9 @@ function syncAdminGateUI() {
     gate.style.display = "none";
     dash.style.display = "block";
     window.fridayFirebaseDb?.subscribeAdminOrders?.();
+    if (!hasCloudOrdersSnapshot) {
+      window.fridayFirebaseDb?.refreshAdminOrders?.("admin-gate-open");
+    }
     renderDashboard();
   } else {
     gate.style.display = "block";
@@ -1732,11 +1735,10 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
       });
     }
   } catch (err) {
-    console.error("Firestore updateDoc error while updating order:", {
+    console.error(err?.code || "unknown", err?.message || err, {
       targetDocId,
       targetOrderId,
-      firestoreUpdates,
-      err
+      firestoreUpdates
     });
     const errMsg = err?.message || err?.code || String(err || "Unknown Firestore error");
     showToast(`อัปเดตสถานะใน Firestore ไม่สำเร็จ: ${errMsg}`);

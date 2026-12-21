@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261221-6" />
+  <link rel="stylesheet" href="./style.css?v=20261221-7" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -639,11 +639,11 @@ Bangkok 10330, Thailand
   <!-- Dedicated A6 (105mm x 148mm) Print Mount -->
   <div id="a6-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js?v=20261221-6"></script>
+  <script src="./app.js?v=20261221-7"></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
       getAuth,
       GoogleAuthProvider,
@@ -654,7 +654,7 @@ Bangkok 10330, Thailand
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
-      getFirestore,
+      initializeFirestore,
       collection,
       doc,
       setDoc,
@@ -681,9 +681,9 @@ Bangkok 10330, Thailand
     };
 
     const ADMIN_OWNER_EMAIL = "propolovexyz@gmail.com";
-    const app = initializeApp(firebaseConfig);
+    const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
+    const db = initializeFirestore(app, { experimentalForceLongPolling: true });
     auth.useDeviceLanguage();
 
     const provider = new GoogleAuthProvider();
@@ -798,7 +798,7 @@ Bangkok 10330, Thailand
       } else if (
         state === "connected" &&
         isOwnerEmail(auth.currentUser) &&
-        (adminOrdersHealth === "permission-denied" || adminOrdersHealth === "error")
+        adminOrdersHealth !== "connected"
       ) {
         return;
       }
@@ -820,8 +820,8 @@ Bangkok 10330, Thailand
         await setDoc(siteRef, updateData, { merge: true });
         updateCloudState("connected");
       } catch (err) {
-        const code = err?.code || "";
-        console.warn("Firestore visitor tracking error:", code, err?.message);
+        const code = err?.code || "unknown";
+        console.error(code, err?.message || err);
         updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code);
       }
     }
@@ -842,8 +842,8 @@ Bangkok 10330, Thailand
           }
         },
         (err) => {
-          const code = err?.code || "";
-          console.warn("Firestore metrics listener error:", code, err?.message);
+          const code = err?.code || "unknown";
+          console.error(code, err?.message || err);
           updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code);
         }
       );
@@ -916,11 +916,11 @@ Bangkok 10330, Thailand
               return { updatedDocId: matchedDoc.id };
             }
           } catch (fallbackErr) {
-            console.error("Firestore fallback updateDoc error:", fallbackErr);
+            console.error(fallbackErr?.code || "unknown", fallbackErr?.message || fallbackErr);
             throw fallbackErr;
           }
         }
-        console.error("Firestore updateDoc error:", err);
+        console.error(err?.code || "unknown", err?.message || err);
         throw err;
       }
     }
@@ -949,7 +949,7 @@ Bangkok 10330, Thailand
           }
         },
         (err) => {
-          console.warn("Firestore customer orders listener notice:", err?.code || err?.message);
+          console.error(err?.code || "unknown", err?.message || err);
         }
       );
     }
@@ -998,8 +998,8 @@ Bangkok 10330, Thailand
         }
         return list;
       } catch (err) {
-        const code = err?.code || "";
-        console.warn(`Firestore getDocs(${reason}) notice:`, code, err?.message);
+        const code = err?.code || "unknown";
+        console.error(code, err?.message || err);
         updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code, "orders");
         return null;
       }
@@ -1016,6 +1016,7 @@ Bangkok 10330, Thailand
       }
       unsubscribeAdminOrders();
       adminOrdersSubscribedUid = user.uid;
+      updateCloudState("connecting", "", "orders");
 
       const ordersColRef = collection(db, "orders");
       adminOrdersUnsubscribe = onSnapshot(
@@ -1029,11 +1030,19 @@ Bangkok 10330, Thailand
           });
           list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
 
+          // In Incognito/empty cache, an immediate empty cached snapshot is NOT server truth yet
+          if (list.length === 0 && fromCache) {
+            console.warn("Firestore admin onSnapshot returned empty cache; awaiting server response / triggering getDocs.");
+            updateCloudState("connecting", "", "orders");
+            fetchAdminOrdersOnce("incognito-empty-cache");
+            return;
+          }
+
           // Guard: if we already have orders in memory/cache and receive an empty snapshot,
           // verify against Firestore server via getDocs before accepting an empty state.
           if (list.length === 0 && typeof window.hasExistingAdminOrders === "function" && window.hasExistingAdminOrders()) {
-            if (fromCache || !navigator.onLine) {
-              console.warn("Firestore ignored empty cache/offline orders snapshot to preserve dashboard state.");
+            if (!navigator.onLine) {
+              console.warn("Firestore ignored empty offline orders snapshot to preserve dashboard state.");
               return;
             }
             const verifiedList = await fetchAdminOrdersOnce("empty-snapshot-verify");
@@ -1054,8 +1063,8 @@ Bangkok 10330, Thailand
           }
         },
         (err) => {
-          const code = err?.code || "";
-          console.warn("Firestore admin orders listener error:", code, err?.message);
+          const code = err?.code || "unknown";
+          console.error(code, err?.message || err);
           updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code, "orders");
           // Tear down broken stream cleanly without clearing cached UI data, then auto-reconnect
           if (adminOrdersUnsubscribe) {
@@ -1099,7 +1108,7 @@ Bangkok 10330, Thailand
           if (matched) return matched;
         }
       } catch (err) {
-        console.warn("Firestore order lookup notice:", err?.code || err?.message);
+        console.error(err?.code || "unknown", err?.message || err);
       }
       return null;
     }
@@ -1119,7 +1128,7 @@ Bangkok 10330, Thailand
           }
         },
         (err) => {
-          console.warn("Firestore products listener notice:", err?.code || err?.message);
+          console.error(err?.code || "unknown", err?.message || err);
         }
       );
     }
@@ -1264,6 +1273,7 @@ Bangkok 10330, Thailand
       }
       if (isOwnerEmail(user)) {
         subscribeAdminOrders();
+        fetchAdminOrdersOnce("auth-ready");
       } else {
         unsubscribeAdminOrders();
       }
