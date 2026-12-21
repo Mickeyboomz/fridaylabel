@@ -3,34 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Friday Label — Kids' Fashion Store &amp; Smart Online Storefront</title>
+  <title>Friday Label — Maison Enfant · Siam Paragon</title>
   <link rel="icon" type="image/png" href="./assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <!-- Ambient Pastel Orbs & Grid -->
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-  </div>
-
-  <!-- Top Promo Ribbon -->
+  <!-- Top Announcement Bar -->
   <div class="promo-ribbon">
-    ✨ คอลเลกชันใหม่ Boys &amp; Girls ที่ Siam Paragon ชั้น 3 โซน Kids' Planet · ใส่โค้ด <code>FRIDAY10</code> ลด 10% หรือ <code>PARAGON</code> ส่งฟรี! (สั่งครบ ฿3,000 ส่งฟรีอัตโนมัติ · Kerry / Flash เพียง ฿35)
+    คอลเลกชันใหม่ Boys &amp; Girls · Siam Paragon ชั้น 3 โซน Kids' Planet · โค้ด <code>FRIDAY10</code> ลด 10% · <code>PARAGON</code> ส่งฟรีทุกออเดอร์
   </div>
 
-  <!-- Sticky Glass Header -->
+  <!-- Sticky Architectural Header -->
   <header>
     <div class="nav-container">
       <a href="#home" class="brand-wrap" data-goto-page="home">
         <img src="./assets/logo.png" alt="Friday Label Logo" class="brand-logo-img" />
         <div class="brand-text-group">
           <span class="brand-title">Friday Label</span>
-          <span class="brand-sub">KIDS FASHION · SIAM PARAGON</span>
+          <span class="brand-sub">MAISON ENFANT · SIAM PARAGON</span>
         </div>
       </a>
 
@@ -38,20 +31,20 @@
         <ul>
           <li><a href="#home" class="active" data-nav-page="home">หน้าแรก &amp; สินค้า</a></li>
           <li><a href="#checkout" data-nav-page="checkout">ข้อมูลและรายการสั่งซื้อ</a></li>
-          <li class="admin-only-nav" style="display: none;"><a href="#dashboard" data-nav-page="dashboard">🔒 Dashboard</a></li>
+          <li class="admin-only-nav" style="display: none;"><a href="#dashboard" data-nav-page="dashboard">Dashboard</a></li>
         </ul>
       </nav>
 
       <div class="nav-actions">
         <div id="google-nav-area">
           <button type="button" class="btn-google-nav" id="google-signin-nav-btn">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
-            <span>เข้าสู่ระบบ Google</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
+            <span>เข้าสู่ระบบ</span>
           </button>
         </div>
-        <button type="button" class="btn-ai-top" id="open-ai-top">💬 ติดต่อสอบถาม</button>
+        <button type="button" class="btn-ai-top" id="open-ai-top">ติดต่อสอบถาม</button>
         <button type="button" class="btn-cart-pill" id="open-drawer-btn">
-          <span>🛍️ ตะกร้า</span>
+          <span>ตะกร้า</span>
           <span class="cart-badge" id="nav-cart-count">0</span>
         </button>
       </div>
@@ -60,12 +53,11 @@
 
   <main class="container">
     <!-- =========================================================
-         PAGE 1: HOME (CLEAN FLAGSHIP LANDING PAGE)
+         PAGE 1: HOME (EDITORIAL FLAGSHIP LANDING PAGE)
          ========================================================= -->
     <div class="page-view active" data-page="home">
       <section class="hero">
-      <div class="hero-visual-card">
-        <div class="hero-visual-inner">
+        <div class="hero-editorial-shell">
           <div class="hero-photo-frame">
             <video
               id="hero-showcase-video"
@@ -77,160 +69,62 @@
               playsinline
               controls
               preload="auto"
-              aria-label="วิดีโอแนะนำสินค้าเด็ก Friday Label">
+              aria-label="วิดีโอแนะนำคอลเลกชัน Friday Label">
             </video>
           </div>
 
-          <div class="hero-video-bar">
-            <span style="display: inline-flex; align-items: center; gap: 8px;">
-              <span class="pulse-dot"></span>
-              <span>Friday Label Video Showcase · Boys &amp; Girls (2–11 ปี)</span>
-            </span>
-            <span style="color: var(--pink-deep);">📍 Siam Paragon · Kids' Planet 3rd Fl.</span>
-          </div>
-
-          <div class="hero-models-strip">
-            <div class="mini-model-pill">
-              <img src="./assets/lookbook-girl.jpg" alt="นางแบบเด็กผู้หญิงผมทองตาสีฟ้า" />
-              <div>
-                <strong>Girls' Lookbook</strong>
-                <span>นางแบบผมสีทองตาสีฟ้า · ชุดมีโลโก้ร้าน</span>
-              </div>
-            </div>
-            <div class="mini-model-pill">
-              <img src="./assets/lookbook-boy.jpg" alt="นายแบบเด็กผู้ชายผมดำตาสีฟ้าใส่แว่น" />
-              <div>
-                <strong>Boys' Lookbook</strong>
-                <span>นายแบบใส่แว่นผมดำตาสีฟ้า · เชิ้ตมีโลโก้ร้าน</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="hero-banner-card">
-        <div class="hero-content hero-banner-inner">
-          <div class="hero-banner-top">
-            <div class="hero-brand-lockup">
-              <img src="./assets/logo.png" alt="Friday Label Brand Logo" class="hero-hd-logo" />
-              <div class="hero-brand-meta">
-                <div class="hero-eyebrow">
-                  <span class="pulse-dot" style="width:7px;height:7px;"></span>
-                  <span>Official Flagship · 2026–2027</span>
-                </div>
-                <h1>
-                  <span class="hero-gradient-text">Friday Label</span>
-                </h1>
-              </div>
-            </div>
-
-            <h2 class="hero-headline">
-              แฟชั่นเด็กหรูหราในโทนพาสเทล<br />
-              <span>นุ่มสบายเหนือระดับ พร้อมโลโก้แท้ทุกชุด</span>
-            </h2>
-
-            <p class="hero-editorial-copy">
-              รังสรรค์จากเส้นใยธรรมชาติสัมผัสนุ่มละมุน ระบายอากาศดีเยี่ยม ใส่สบายตลอดวันทั้งลุคออกงานและวันพักผ่อน ประดับโลโก้ <strong>Friday Label</strong> ประจำแบรนด์อย่างประณีตในทุกชิ้นงาน
-            </p>
-          </div>
-
-          <div class="hero-banner-bottom">
-            <div class="hero-metrics">
-              <div class="metric-chip">
-                <strong>☁️ นุ่มสบาย 100%</strong>
-                <span>อ่อนโยน ไม่อับชื้น</span>
-              </div>
-              <div class="metric-chip">
-                <strong>🎀 โลโก้แท้ทุกชุด</strong>
-                <span>เอกลักษณ์ Friday Label</span>
-              </div>
-              <div class="metric-chip">
-                <strong>📍 Siam Paragon</strong>
-                <span>Kids' Planet ชั้น 3</span>
-              </div>
-            </div>
-
-            <div class="btn-row">
-              <button type="button" class="btn-primary" id="hero-shop-btn">เลือกช้อปคอลเลกชัน ↓</button>
-              <button type="button" class="btn-secondary" id="hero-open-checkout">ตะกร้า &amp; สั่งซื้อสินค้า</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-      <!-- Compact Trust & Fabric Strip -->
-      <section class="trust-strip" aria-label="จุดเด่นแบรนด์ Friday Label">
-        <div class="trust-pill">
-          <span class="trust-pill-icon">☁️</span>
-          <div>
-            <strong>ผ้านุ่มละมุน อ่อนโยนต่อผิวเด็ก</strong>
-            <span>คัดสรรเส้นใยธรรมชาติ ไม่ระคายเคืองผิวตลอดวัน</span>
-          </div>
-        </div>
-        <div class="trust-pill">
-          <span class="trust-pill-icon">🌬️</span>
-          <div>
-            <strong>ระบายอากาศดีเยี่ยม ไม่อับชื้น</strong>
-            <span>ใส่สบายคล่องตัวทั้งลุคน่ารักและลุคเท่ทุกกิจกรรม</span>
-          </div>
-        </div>
-        <div class="trust-pill">
-          <span class="trust-pill-icon">🎀</span>
-          <div>
-            <strong>ปักเย็บโลโก้ Friday Label ทุกชุด</strong>
-            <span>ส่งฟรีเมื่อสั่งครบ ฿3,000 (Kerry / Flash เพียง ฿35)</span>
+          <div class="hero-caption-band">
+            <h1 class="hero-editorial-title">Timeless Pastel Couture for Little Ones</h1>
+            <button type="button" class="hero-shop-cta" id="hero-shop-btn">Shop Collection</button>
           </div>
         </div>
       </section>
 
-      <!-- Curated Storefront Collection right on Home Page (4x2 Balanced Grid) -->
-      <section id="store" class="section" style="padding-top: 12px;">
-        <div class="section-header" style="margin-bottom: 18px;">
+      <!-- Curated Luxury Storefront Collection -->
+      <section id="store" class="section">
+        <div class="section-header">
           <div>
-            <span class="section-kicker">Curated Luxury Kids Couture · Friday Label</span>
-            <h2 class="section-title">คอลเลกชันเสื้อผ้าเด็ก &amp; ชุดงานแต่งหรู Friday Label (18 รุ่น)</h2>
-            <p class="section-subtitle">งานตัดเย็บระดับแบรนด์ชั้นนำ ปักโลโก้ Friday Label ทุกชิ้น · ชุดงานแต่ง &amp; แฟชั่น ฿1,090–฿2,490 · ถุงเท้า ฿300 · แว่นดำ ฿750 · หมวกแก๊ป ฿890</p>
+            <span class="section-kicker">LA COLLECTION · FRIDAY LABEL</span>
+            <h2 class="section-title">คอลเลกชันเสื้อผ้าเด็ก &amp; ชุดออกงานหรู</h2>
+            <p class="section-subtitle">ตัดเย็บประณีตในโทนสีชมพูและฟ้าสุขุม พร้อมตราประจำแบรนด์ทุกชิ้น</p>
           </div>
-          <button type="button" class="btn-outline-sm" id="open-size-guide-btn">📏 ตารางเทียบไซซ์ (2–11 ปี)</button>
+          <button type="button" class="btn-outline-sm" id="open-size-guide-btn">ตารางเทียบไซซ์ (2–11 ปี)</button>
         </div>
 
         <div class="store-toolbar">
           <div class="filter-bar">
             <button type="button" class="filter-btn active" data-filter="all">ทั้งหมด (18)</button>
-            <button type="button" class="filter-btn" data-filter="wedding">🎩 ชุดงานแต่ง (6)</button>
-            <button type="button" class="filter-btn" data-filter="boys">👦 เด็กผู้ชาย (8)</button>
-            <button type="button" class="filter-btn" data-filter="girls">👧 เด็กผู้หญิง (8)</button>
-            <button type="button" class="filter-btn" data-filter="set">✨ ชุดเซต &amp; สูท (10)</button>
-            <button type="button" class="filter-btn" data-filter="single">👗 เสื้อ &amp; เดรสเดี่ยว (4)</button>
-            <button type="button" class="filter-btn" data-filter="accessory">🕶️ แว่นดำ · หมวกแก๊ป · ถุงเท้า (4)</button>
+            <button type="button" class="filter-btn" data-filter="wedding">ชุดงานแต่ง (6)</button>
+            <button type="button" class="filter-btn" data-filter="boys">เด็กผู้ชาย (8)</button>
+            <button type="button" class="filter-btn" data-filter="girls">เด็กผู้หญิง (8)</button>
+            <button type="button" class="filter-btn" data-filter="set">ชุดเซต &amp; สูท (10)</button>
+            <button type="button" class="filter-btn" data-filter="single">เสื้อ &amp; เดรสเดี่ยว (4)</button>
+            <button type="button" class="filter-btn" data-filter="accessory">แว่นตา · หมวก · ถุงเท้า (4)</button>
           </div>
 
           <div class="store-search-wrap">
             <select id="store-sort" class="sort-select" aria-label="เรียงลำดับสินค้า">
-              <option value="featured">เรียง: แนะนำยอดนิยม</option>
+              <option value="featured">เรียง: แนะนำ</option>
               <option value="price-asc">ราคา: ต่ำ → สูง</option>
               <option value="price-desc">ราคา: สูง → ต่ำ</option>
             </select>
-            <input type="search" id="store-search" class="search-input" placeholder="ค้นหาชื่อชุด หรือแนวผ้า..." aria-label="ค้นหาสินค้า" />
+            <input type="search" id="store-search" class="search-input" placeholder="ค้นหาชื่อรุ่น หรือเนื้อผ้า" aria-label="ค้นหาสินค้า" />
           </div>
         </div>
 
         <div id="product-list" class="products-grid"></div>
 
         <!-- Editorial Shop-the-Look Duo Strip -->
-        <div class="lookbook-strip" aria-label="ช้อปลุคตามนายแบบนางแบบ">
+        <div class="lookbook-strip" aria-label="ลุคแนะนำ">
           <div class="lookbook-card">
             <img src="./assets/lookbook-girl.jpg" alt="Girls Signature Look" />
             <div>
-              <span class="cat-tag girls" style="margin-bottom: 6px; display: inline-block;">Girls' Signature Look</span>
-              <h3 style="font-size: 1.04rem; margin-bottom: 4px;">Ruffle Tier White Dress (ตัวเดียว)</h3>
-              <p style="font-size: 0.83rem; color: var(--muted); margin-bottom: 10px;">
-                เดรสผ้าฝ้ายสองชั้นนุ่มเบา แขนระบาย ปักโลโก้ Friday Label ที่หน้าอก ไซซ์ 2–11 ปี
-              </p>
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                <strong style="font-size: 1.08rem; color: var(--pink-deep);">฿1,390</strong>
-                <button type="button" class="btn-sm lookbook-shop-btn" data-lookbook-pid="4" data-lookbook-size="4-5Y">🛒 ช้อปลุคนี้เลย</button>
+              <span class="cat-tag girls">Girls' Signature Look</span>
+              <h3>Ruffle Tier White Dress</h3>
+              <p>เดรสผ้าฝ้ายสองชั้นนุ่มเบา แขนระบาย ปักตรา Friday Label ที่หน้าอก</p>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <strong style="font-size: 1rem; color: var(--ink-strong);">฿1,390</strong>
+                <button type="button" class="btn-sm lookbook-shop-btn" data-lookbook-pid="4" data-lookbook-size="4-5Y">เพิ่มลงตะกร้า</button>
               </div>
             </div>
           </div>
@@ -238,14 +132,12 @@
           <div class="lookbook-card">
             <img src="./assets/lookbook-boy.jpg" alt="Boys Signature Look" />
             <div>
-              <span class="cat-tag boys" style="margin-bottom: 6px; display: inline-block;">Boys' Signature Look</span>
-              <h3 style="font-size: 1.04rem; margin-bottom: 4px;">Breezy Linen-Blend Shirt &amp; Shorts Set</h3>
-              <p style="font-size: 0.83rem; color: var(--muted); margin-bottom: 10px;">
-                เชิ้ตลินินสีฟ้าพาสเทลปักโลโก้ Friday Label คู่กางเกงขาสั้นสีครีม ใส่สบายไม่อับชื้น
-              </p>
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                <strong style="font-size: 1.08rem; color: var(--blue-deep);">฿1,790</strong>
-                <button type="button" class="btn-sm lookbook-shop-btn" data-lookbook-pid="2" data-lookbook-size="4-5Y">🛒 ช้อปลุคนี้เลย</button>
+              <span class="cat-tag boys">Boys' Signature Look</span>
+              <h3>Breezy Linen-Blend Shirt &amp; Shorts Set</h3>
+              <p>เชิ้ตลินินสีฟ้าพาสเทลปักตรา Friday Label คู่กางเกงขาสั้นสีครีม</p>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <strong style="font-size: 1rem; color: var(--ink-strong);">฿1,790</strong>
+                <button type="button" class="btn-sm lookbook-shop-btn" data-lookbook-pid="2" data-lookbook-size="4-5Y">เพิ่มลงตะกร้า</button>
               </div>
             </div>
           </div>
@@ -256,7 +148,7 @@
       <section class="portal-grid single-portal" aria-label="ทางลัดไปยังหน้าต่างๆ">
         <button type="button" class="portal-card" data-goto-page="checkout">
           <div>
-            <div class="portal-card-icon">🛍️</div>
+            <span class="section-kicker">CHECKOUT &amp; ORDERS</span>
             <h3>ข้อมูลและรายการสั่งซื้อ</h3>
             <p>ชำระเงิน PromptPay QR แนบสลิป ออกใบเสร็จ E-Receipt และพิกัด Siam Paragon</p>
           </div>
@@ -265,9 +157,9 @@
 
         <button type="button" class="portal-card admin-only-nav" data-goto-page="dashboard" style="display: none;">
           <div>
-            <div class="portal-card-icon">🔒</div>
+            <span class="section-kicker">ADMINISTRATION</span>
             <h3>Dashboard (Admin)</h3>
-            <p>ดูยอดขาย ข้อมูลสั่งซื้อ และจำนวนผู้เข้าชมเว็บไซต์ (เฉพาะอีเมลแอดมิน)</p>
+            <p>จัดการคลังสลิป ออเดอร์ สต็อกรายไซส์ และวัดผลยอดขาย</p>
           </div>
           <span class="portal-card-cta">เข้าสู่ระบบ Dashboard →</span>
         </button>
@@ -306,7 +198,7 @@
       <div class="checkout-grid" id="checkout-authenticated-grid">
         <!-- Panel 1: Cart, Order Summary & Promo Code -->
         <div class="glass-card panel">
-          <h3 style="margin-bottom: 12px;">🛍️ สรุปรายการสินค้าทั้งหมด</h3>
+          <h3 style="margin-bottom: 12px;">สรุปรายการสินค้าทั้งหมด</h3>
           <div id="cart-items" class="cart-items"></div>
 
           <div class="promo-row">
@@ -337,7 +229,7 @@
 
         <!-- Panel 2: Shipping Address, Map Pin, Courier, QR Payment & Slip Upload -->
         <div class="glass-card panel">
-          <h3 style="margin-bottom: 12px;">📝 กรอกข้อมูลจัดส่ง &amp; ชำระเงิน</h3>
+          <h3 style="margin-bottom: 12px;">กรอกข้อมูลจัดส่ง &amp; ชำระเงิน</h3>
           <form id="order-form">
             <div class="address-grid-2">
               <div class="form-group">
@@ -378,9 +270,9 @@
               <label for="addr-map-link">8. ใส่โลเคชั่นผ่าน Google Map *</label>
               <div class="map-row">
                 <input id="addr-map-link" type="text" placeholder="วางลิงก์ Google Maps (เช่น maps.app.goo.gl) หรือกดปุ่มดึงพิกัด" required />
-                <button type="button" class="btn-map-helper" id="get-gps-btn">📍 ดึงพิกัดปัจจุบัน</button>
-                <a class="btn-map-helper" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">🗺️ เปิด Maps</a>
-                <a class="btn-map-helper btn-map-preview" id="preview-map-pin-btn" href="#" target="_blank" rel="noopener noreferrer" style="display: none; text-decoration: none;">🔍 ดูหมุดที่ปัก</a>
+                <button type="button" class="btn-map-helper" id="get-gps-btn">ดึงพิกัดปัจจุบัน</button>
+                <a class="btn-map-helper" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">เปิด Maps</a>
+                <a class="btn-map-helper btn-map-preview" id="preview-map-pin-btn" href="#" target="_blank" rel="noopener noreferrer" style="display: none; text-decoration: none;">ดูหมุดที่ปัก</a>
               </div>
               <small id="map-pin-hint" style="display: none; margin-top: 5px; font-size: 0.76rem; color: #0f766e;"></small>
             </div>
@@ -391,7 +283,7 @@
                 <label class="shipping-option selected" id="ship-opt-kerry">
                   <input type="radio" name="shipping-carrier" value="Kerry Express" checked />
                   <div class="shipping-meta">
-                    <strong>🚚 ส่ง Kerry Express</strong>
+                    <strong>ส่ง Kerry Express</strong>
                     <small>ส่งภายใน 1–3 วัน · ค่าส่ง ฿35 · ส่งฟรีเมื่อซื้อครบ ฿3,000</small>
                   </div>
                   <span class="shipping-fee-tag" id="badge-kerry-fee">฿35</span>
@@ -399,7 +291,7 @@
                 <label class="shipping-option" id="ship-opt-flash">
                   <input type="radio" name="shipping-carrier" value="Flash Express" />
                   <div class="shipping-meta">
-                    <strong>⚡ ส่ง Flash Express</strong>
+                    <strong>ส่ง Flash Express</strong>
                     <small>ส่งภายใน 1–2 วัน · ค่าส่ง ฿35 · ส่งฟรีเมื่อซื้อครบ ฿3,000</small>
                   </div>
                   <span class="shipping-fee-tag" id="badge-flash-fee">฿35</span>
@@ -409,25 +301,25 @@
 
             <!-- 5. Payment QR Code from ./assets/QR.jpg -->
             <div id="promptpay-preview" class="qr-payment-card">
-              <div style="font-weight: 800; font-size: 0.88rem; color: var(--blue-deep);">
-                💳 สแกน QR Code เพื่อชำระเงิน (Friday Label PromptPay)
+              <div style="font-weight: 500; font-size: 0.88rem; color: var(--blue-deep);">
+                สแกน QR Code เพื่อชำระเงิน (Friday Label PromptPay)
               </div>
               <div class="qr-stage">
                 <div id="qr-code-wrap" class="qr-code-wrap is-locked">
                   <img src="./assets/QR.jpg" alt="QR Code ชำระเงิน Friday Label" class="qr-img" />
                 </div>
                 <div id="qr-empty-overlay" class="qr-empty-overlay">
-                  <span>🛍️ กรุณาเลือกสินค้าลงตะกร้าเพื่อแสดง QR Code ชำระเงิน</span>
+                  <span>กรุณาเลือกสินค้าลงตะกร้าเพื่อแสดง QR Code ชำระเงิน</span>
                 </div>
               </div>
               <div style="font-size: 0.84rem; color: var(--muted);">
-                ยอดโอนสุทธิ: <strong id="qr-amount-text" style="color: var(--pink-deep); font-size: 1rem;">฿0</strong>
+                ยอดโอนสุทธิ: <strong id="qr-amount-text" style="color: var(--ink-strong); font-size: 1rem;">฿0</strong>
               </div>
             </div>
 
             <!-- 9. Attach Payment Slip -->
             <div class="form-group">
-              <label for="payment-slip-input">📎 แนบสลิปโอนเงินจริง (เพื่อยืนยันยอดชำระและจัดส่งสินค้า) *</label>
+              <label for="payment-slip-input">แนบสลิปโอนเงินจริง (เพื่อยืนยันยอดชำระและจัดส่งสินค้า) *</label>
               <div class="slip-dropzone">
                 <input type="file" id="payment-slip-input" accept="image/*" required />
                 <div id="slip-preview-box" class="slip-preview-box" style="display: none;">
@@ -442,19 +334,19 @@
 
             <!-- 6. Optional Store Note -->
             <div class="form-group">
-              <label for="store-note">💬 หมายเหตุถึงร้าน (ไม่ใส่ก็ได้)</label>
+              <label for="store-note">หมายเหตุถึงร้าน (ไม่ใส่ก็ได้)</label>
               <textarea id="store-note" rows="2" placeholder="เช่น ฝากห่อของขวัญ หรือระบุช่วงเวลารับพัสดุ (ไม่บังคับ)"></textarea>
             </div>
 
             <!-- 10. Confirm Order Button -->
-            <button type="submit" class="btn-primary" id="confirm-order-btn" style="width: 100%; font-size: 1rem; padding: 13px 18px;">
-              ✅ ยืนยันคำสั่งซื้อสินค้า
+            <button type="submit" class="btn-primary" id="confirm-order-btn" style="width: 100%; font-size: 0.96rem; padding: 13px 18px;">
+              ยืนยันคำสั่งซื้อสินค้า
             </button>
           </form>
 
           <!-- Order Lookup -->
-          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(148, 163, 184, 0.35);">
-            <label for="track-order-input">🔎 ตรวจสอบสถานะออเดอร์ (กรอก Order ID เช่น FL-...)</label>
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-hairline);">
+            <label for="track-order-input">ตรวจสอบสถานะออเดอร์ (กรอก Order ID เช่น FL-...)</label>
             <div class="promo-row" style="margin-bottom: 6px;">
               <input type="text" id="track-order-input" placeholder="กรอกรหัสออเดอร์ หรือ เบอร์โทร" />
               <button type="button" class="btn-outline-sm" id="track-order-btn">ค้นหา</button>
@@ -463,9 +355,9 @@
           </div>
         </div>
 
-        <!-- Panel 3: Location (Siam Paragon from Image 1) -->
+        <!-- Panel 3: Location (Siam Paragon) -->
         <div class="glass-card panel" id="location">
-          <h3 style="margin-bottom: 6px;">📍 ที่ตั้งร้าน Siam Paragon</h3>
+          <h3 style="margin-bottom: 6px;">ที่ตั้งร้าน Siam Paragon</h3>
           <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 10px;">
             สัมผัสเนื้อผ้านุ่มละมุนของจริงและทดลองไซซ์ได้ที่หน้าร้านของเราทุกวัน
           </p>
@@ -474,7 +366,7 @@
 Siam Paragon
 991/1 Rama 1 Road, Pathumwan
 Bangkok 10330, Thailand
-🕒 เปิดบริการทุกวัน 10:00 – 22:00 น.</div>
+เปิดบริการทุกวัน 10:00 – 22:00 น.</div>
 
           <iframe
             class="map-frame"
@@ -490,7 +382,7 @@ Bangkok 10330, Thailand
               href="https://www.google.com/maps/search/?api=1&query=Siam+Paragon+991%2F1+Rama+1+Road+Pathumwan+Bangkok+10330"
               target="_blank"
               rel="noopener noreferrer">
-              🗺️ เปิดใน Google Maps
+              เปิดใน Google Maps
             </a>
           </div>
         </div>
@@ -499,7 +391,7 @@ Bangkok 10330, Thailand
         <div class="glass-card panel customer-history-panel" id="customer-order-history-card" style="grid-column: 1 / -1;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
             <div>
-              <h3 style="margin-bottom: 3px;">📦 ประวัติการสั่งซื้อของฉัน (อัปเดตสถานะ &amp; เลขพัสดุเรียลไทม์)</h3>
+              <h3 style="margin-bottom: 3px;">ประวัติการสั่งซื้อของฉัน (อัปเดตสถานะ &amp; เลขพัสดุเรียลไทม์)</h3>
               <p style="font-size: 0.84rem; color: var(--muted);">ติดตามสถานะจากร้าน Friday Label: รอตรวจสลิป → ยืนยันแล้ว (รอแพ็ก) → จัดส่งแล้ว พร้อมคัดลอกเลขพัสดุ</p>
             </div>
             <span class="section-kicker" style="margin: 0;">Live Firebase Sync</span>
@@ -533,12 +425,12 @@ Bangkok 10330, Thailand
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
               <span class="section-kicker">Firebase Cloud · Live Storefront Analytics</span>
-              <h2 style="font-size: 1.35rem; color: var(--ink-strong); margin-top: 4px;">📊 Live Measurement Dashboard (วัดผลยอดขาย ออเดอร์จริง &amp; ผู้เข้าชมเว็บไซต์)</h2>
+              <h2 style="font-size: 1.35rem; color: var(--ink-strong); margin-top: 4px;">Live Measurement Dashboard (วัดผลยอดขาย ออเดอร์จริง &amp; ผู้เข้าชมเว็บไซต์)</h2>
               <p style="font-size: 0.86rem; color: var(--muted);">ข้อมูลออเดอร์ สลิปโอนเงิน และผู้เข้าชมซิงค์แบบเรียลไทม์ผ่าน Firebase Firestore (fridaylabel-3eb75)</p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="btn-outline-sm" id="open-cloud-config-btn">☁️ Webhook เสริม</button>
-              <button type="button" class="btn-outline-sm" id="admin-logout-btn">🔒 Logout</button>
+              <button type="button" class="btn-outline-sm" id="open-cloud-config-btn">Webhook เสริม</button>
+              <button type="button" class="btn-outline-sm" id="admin-logout-btn">Logout</button>
             </div>
           </div>
 
@@ -546,8 +438,8 @@ Bangkok 10330, Thailand
 
           <!-- Dashboard Sub-Tabs -->
           <div class="dash-subtabs" role="tablist" aria-label="เมนูย่อยแดชบอร์ด">
-            <button type="button" class="dash-tab-btn active" data-dash-tab="overview">📊 ภาพรวม &amp; คลังสลิป</button>
-            <button type="button" class="dash-tab-btn" data-dash-tab="inventory">📦 จัดการสินค้า &amp; สต็อก <span class="inv-low-badge" id="dash-low-badge" style="display:none;">0</span></button>
+            <button type="button" class="dash-tab-btn active" data-dash-tab="overview">ภาพรวม &amp; คลังสลิป</button>
+            <button type="button" class="dash-tab-btn" data-dash-tab="inventory">จัดการสินค้า &amp; สต็อก <span class="inv-low-badge" id="dash-low-badge" style="display:none;">0</span></button>
           </div>
 
           <!-- Dash Tab 1: Overview & Slip Explorer -->
@@ -560,8 +452,8 @@ Bangkok 10330, Thailand
             <div class="admin-slips-section" id="admin-slips-section">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <div>
-                  <h3 style="font-size: 1.1rem; color: var(--ink-strong);">🧾 คลังสลิปโอนเงินและรายการสั่งซื้อ (แยกตามวัน / เดือน / ปี)</h3>
-                  <p style="font-size: 0.82rem; color: var(--muted);">คลิกที่รูปสลิปเพื่อดูขนาดเต็ม พร้อมตรวจสอบข้อมูลผู้รับ ขนส่ง และหมุด Google Map</p>
+                  <h3 style="font-size: 1.1rem; color: var(--ink-strong);">คลังสลิปโอนเงินและรายการสั่งซื้อ (แยกตามวัน / เดือน / ปี)</h3>
+                  <p style="font-size: 0.82rem; color: var(--muted);">คลิกที่รูปสลิปเพื่อดูขนาดเต็ม พร้อมตรวจสอบข้อมูลผู้รับ ขนส่ง และหมุด Google Maps</p>
                 </div>
                 <button type="button" class="btn-outline-sm" id="slip-filter-reset">รีเซ็ตตัวกรอง</button>
               </div>
@@ -592,11 +484,11 @@ Bangkok 10330, Thailand
           <div id="dash-panel-inventory" class="dash-tab-panel" style="display: none;">
             <div class="inv-toolbar">
               <div>
-                <h3 style="font-size: 1.1rem; color: var(--ink-strong);">📦 จัดการสินค้า &amp; สต็อกแยกตามไซส์ (Firebase Firestore)</h3>
+                <h3 style="font-size: 1.1rem; color: var(--ink-strong);">จัดการสินค้า &amp; สต็อกแยกตามไซส์ (Firebase Firestore)</h3>
                 <p style="font-size: 0.82rem; color: var(--muted);">เพิ่มสินค้าใหม่ แก้ไขราคา ปิดการขายชั่วคราว และปรับจำนวนสต็อกรายไซส์ได้ทันที (เตือนอัตโนมัติเมื่อเหลือ ≤ 2 ชิ้น)</p>
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button type="button" class="btn-outline-sm" id="inv-seed-cloud-btn">☁️ ซิงค์แค็ตตาล็อกขึ้น Firestore</button>
+                <button type="button" class="btn-outline-sm" id="inv-seed-cloud-btn">ซิงค์แค็ตตาล็อกขึ้น Firestore</button>
                 <button type="button" class="btn-primary" id="inv-add-product-btn" style="padding: 9px 16px; font-size: 0.86rem;">+ เพิ่มสินค้าใหม่</button>
               </div>
             </div>
@@ -608,8 +500,8 @@ Bangkok 10330, Thailand
                 <option value="boys">Boys (เด็กผู้ชาย)</option>
                 <option value="girls">Girls (เด็กผู้หญิง)</option>
                 <option value="unisex">Unisex (แว่น/หมวก)</option>
-                <option value="low">⚠️ ใกล้หมด (≤ 2 ชิ้น)</option>
-                <option value="paused">🔒 ปิดการขายอยู่</option>
+                <option value="low">ใกล้หมด (≤ 2 ชิ้น)</option>
+                <option value="paused">ปิดการขายอยู่</option>
               </select>
             </div>
 
@@ -623,8 +515,8 @@ Bangkok 10330, Thailand
 
   <footer>
     <div style="display: inline-flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-      <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 34px; height: 34px; border-radius: 9px;" />
-      <strong>Friday Label — Kids' Fashion &amp; Smart Storefront System</strong>
+      <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 34px; height: 34px;" />
+      <strong style="font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: 0.08em; font-size: 1.05rem;">FRIDAY LABEL — MAISON ENFANT</strong>
     </div>
     <p>Siam Paragon · Kids' Planet Zone, 3rd Floor · 991/1 Rama 1 Road, Pathumwan, Bangkok 10330</p>
   </footer>
@@ -636,7 +528,7 @@ Bangkok 10330, Thailand
   <aside class="cart-drawer" id="cart-drawer" aria-label="ตะกร้าสินค้า">
     <div>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h3>🛍️ ตะกร้าสินค้าของคุณ</h3>
+        <h3>ตะกร้าสินค้าของคุณ</h3>
         <button type="button" class="btn-outline-sm" id="close-drawer-btn">ปิด</button>
       </div>
       <div id="drawer-cart-items" class="cart-items" style="max-height: 62vh;"></div>
@@ -660,8 +552,8 @@ Bangkok 10330, Thailand
   <!-- Google Sign-In Modal (Firebase Authentication) -->
   <div class="modal-backdrop" id="google-login-modal">
     <div class="google-modal-card" id="google-login-card">
-      <button type="button" class="btn-outline-sm" id="google-modal-close" style="position: absolute; top: 14px; right: 14px; padding: 4px 10px;">✕</button>
-      <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 58px; height: 58px; border-radius: 16px; display: block; margin: 0 auto 10px;" />
+      <button type="button" class="btn-outline-sm" id="google-modal-close" style="position: absolute; top: 14px; right: 14px; padding: 4px 10px;">&times;</button>
+      <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 58px; height: 58px; border-radius: 2px; display: block; margin: 0 auto 10px;" />
       <div class="google-brand-row">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
         <span>Sign in with Google · Firebase Auth</span>
@@ -687,38 +579,37 @@ Bangkok 10330, Thailand
   </div>
 
   <!-- =========================================================
-       BOTTOM-RIGHT INQUIRY CHATBOT (POWERED BY GROUNDED AI)
+       BOTTOM-RIGHT CONCIERGE CHATBOT
        ========================================================= -->
   <button type="button" class="ai-chat-launcher" id="ai-chat-launcher" aria-label="เปิดหน้าต่างติดต่อสอบถามร้าน Friday Label">
-    <img src="./assets/logo.png" alt="Friday Label Contact" />
-    <span>💬 ติดต่อสอบถาม</span>
+    <span>ติดต่อสอบถาม</span>
   </button>
 
   <section class="ai-chat-window" id="ai-chat-window" aria-label="แชตติดต่อสอบถามร้าน Friday Label">
     <div class="ai-chat-header">
       <div class="ai-chat-title">
-        <img src="./assets/logo.png" alt="Friday Label Bot" />
+        <img src="./assets/logo.png" alt="Friday Label Concierge" />
         <div>
-          <strong>ติดต่อสอบถาม · Friday Label</strong>
-          <span>ผู้ช่วย AI ตอบอัตโนมัติ (อ้างอิงเฉพาะข้อมูลบนเว็บ)</span>
+          <strong>Client Concierge · Friday Label</strong>
+          <span>สอบถามข้อมูลสินค้า ไซซ์ และสาขาสยามพารากอน</span>
         </div>
       </div>
-      <button type="button" class="btn-outline-sm" id="ai-chat-close" style="padding: 5px 10px;">✕</button>
+      <button type="button" class="btn-outline-sm" id="ai-chat-close" style="padding: 5px 10px;">&times;</button>
     </div>
 
     <div class="ai-messages" id="ai-messages"></div>
 
     <div class="ai-quick-chips" id="ai-quick-chips">
-      <button type="button" class="quick-chip" data-q="แนะนำชุดเด็กผู้ชายและราคา">👦 ชุดเด็กผู้ชาย</button>
-      <button type="button" class="quick-chip" data-q="แนะนำชุดเด็กผู้หญิงและราคา">👧 ชุดเด็กผู้หญิง</button>
-      <button type="button" class="quick-chip" data-q="มีไซซ์อะไรบ้าง และเนื้อผ้าเป็นอย่างไร">📏 ไซซ์ &amp; เนื้อผ้า</button>
-      <button type="button" class="quick-chip" data-q="ร้านอยู่ที่ไหน เปิดกี่โมง">📍 สยามพารากอน</button>
-      <button type="button" class="quick-chip" data-q="วิธีสั่งซื้อ ค่าส่ง โค้ดส่วนลด">💳 สั่งซื้อ &amp; โค้ดลด</button>
-      <button type="button" class="quick-chip" data-q="โลโก้บนเสื้อผ้าและวิดีโอหน้าแรก">🎬 โลโก้ร้าน &amp; วิดีโอหน้าแรก</button>
+      <button type="button" class="quick-chip" data-q="แนะนำชุดเด็กผู้ชายและราคา">ชุดเด็กผู้ชาย</button>
+      <button type="button" class="quick-chip" data-q="แนะนำชุดเด็กผู้หญิงและราคา">ชุดเด็กผู้หญิง</button>
+      <button type="button" class="quick-chip" data-q="มีไซซ์อะไรบ้าง และเนื้อผ้าเป็นอย่างไร">ไซซ์ &amp; เนื้อผ้า</button>
+      <button type="button" class="quick-chip" data-q="ร้านอยู่ที่ไหน เปิดกี่โมง">สยามพารากอน</button>
+      <button type="button" class="quick-chip" data-q="วิธีสั่งซื้อ ค่าส่ง โค้ดส่วนลด">สั่งซื้อ &amp; โค้ดลด</button>
+      <button type="button" class="quick-chip" data-q="โลโก้บนเสื้อผ้าและวิดีโอหน้าแรก">โลโก้แบรนด์ &amp; คอลเลกชัน</button>
     </div>
 
     <form class="ai-input-row" id="ai-chat-form">
-      <input type="text" id="ai-chat-input" placeholder="ถามเกี่ยวกับสินค้า ไซซ์ พิกัดร้าน หรือระบบงาน..." autocomplete="off" />
+      <input type="text" id="ai-chat-input" placeholder="สอบถามข้อมูลสินค้า ไซซ์ หรือพิกัดร้าน..." autocomplete="off" />
       <button type="submit" class="btn-sm">ส่ง</button>
     </form>
   </section>
@@ -726,26 +617,21 @@ Bangkok 10330, Thailand
   <!-- Toast -->
   <div class="toast" id="toast-box"></div>
 
-  <!-- Mobile App-Style Bottom Navigation Bar (Visible <= 860px only) -->
+  <!-- Mobile Minimal Bottom Navigation Bar (Visible <= 860px only) -->
   <nav class="mobile-bottom-nav mobile-nav-4cols" id="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ">
     <button type="button" class="mnav-btn active" data-nav-page="home">
-      <span class="mnav-icon">🏠</span>
       <span class="mnav-label">หน้าแรก</span>
     </button>
     <button type="button" class="mnav-btn" data-nav-page="checkout">
-      <span class="mnav-icon">🛍️</span>
       <span class="mnav-label">สั่งซื้อ</span>
     </button>
     <button type="button" class="mnav-btn" id="mobile-nav-chat">
-      <span class="mnav-icon">💬</span>
-      <span class="mnav-label">แชต AI</span>
+      <span class="mnav-label">สอบถาม</span>
     </button>
     <button type="button" class="mnav-btn" id="mobile-nav-cart">
-      <span class="mnav-icon">🛒<span class="mnav-badge" id="mobile-nav-cart-count">0</span></span>
-      <span class="mnav-label">ตะกร้า</span>
+      <span class="mnav-label">ตะกร้า <span class="mnav-badge" id="mobile-nav-cart-count">0</span></span>
     </button>
     <button type="button" class="mnav-btn admin-only-nav" data-nav-page="dashboard" style="display: none;">
-      <span class="mnav-icon">🔒</span>
       <span class="mnav-label">Admin</span>
     </button>
   </nav>

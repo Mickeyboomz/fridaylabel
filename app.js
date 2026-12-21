@@ -332,12 +332,12 @@ function updateStoreFilterBadges() {
   const active = products.filter((p) => p.isActive !== false);
   const map = {
     all: `ทั้งหมด (${active.length})`,
-    wedding: `🎩 ชุดงานแต่ง (${active.filter((p) => Boolean(p.isWedding)).length})`,
-    boys: `👦 เด็กผู้ชาย (${active.filter((p) => p.category === "boys").length})`,
-    girls: `👧 เด็กผู้หญิง (${active.filter((p) => p.category === "girls").length})`,
-    set: `✨ ชุดเซต & สูท (${active.filter((p) => p.kind === "set").length})`,
-    single: `👗 เสื้อ & เดรสเดี่ยว (${active.filter((p) => p.kind === "single").length})`,
-    accessory: `🕶️ แว่นดำ · หมวกแก๊ป · ถุงเท้า (${active.filter((p) => p.kind === "accessory").length})`
+    wedding: `ชุดงานแต่ง (${active.filter((p) => Boolean(p.isWedding)).length})`,
+    boys: `เด็กผู้ชาย (${active.filter((p) => p.category === "boys").length})`,
+    girls: `เด็กผู้หญิง (${active.filter((p) => p.category === "girls").length})`,
+    set: `ชุดเซต & สูท (${active.filter((p) => p.kind === "set").length})`,
+    single: `เสื้อ & เดรสเดี่ยว (${active.filter((p) => p.kind === "single").length})`,
+    accessory: `แว่นตา · หมวก · ถุงเท้า (${active.filter((p) => p.kind === "accessory").length})`
   };
   Object.entries(map).forEach(([key, label]) => {
     const btn = document.querySelector(`.filter-btn[data-filter="${key}"]`);
@@ -816,50 +816,15 @@ function renderProducts() {
 
   listEl.innerHTML = filtered
     .map((item) => {
-      const currentSize = selectedSizes[item.id] || item.sizes[0];
-      const currentStock = getSizeStock(item, currentSize);
-      const stockHint =
-        currentStock <= 0
-          ? `<span style="color:#dc2626;font-weight:700;">ไซซ์ ${escapeHtml(currentSize)} (หมด)</span>`
-          : currentStock <= 2
-            ? `<span style="color:#d97706;font-weight:700;">ไซซ์ ${escapeHtml(currentSize)} (เหลือ ${currentStock})</span>`
-            : `<span>ไซซ์ ${escapeHtml(currentSize)}</span>`;
+      const totalStock = (item.sizes || []).reduce((acc, sz) => acc + getSizeStock(item, sz), 0);
       return `
-        <article class="glass-card product-card">
-          <div>
-            <div class="product-media">
-              <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" />
-              <div class="product-badge-row">
-                <span class="cat-tag ${item.category}">${item.category === "boys" ? "Boys" : item.category === "girls" ? "Girls" : "Unisex"}</span>
-                <span class="stock-tag">${escapeHtml(item.stockNote || "พร้อมส่ง")}</span>
-              </div>
-            </div>
-            <div class="product-body" style="margin-top: 10px;">
-              <h3>${escapeHtml(item.name)}</h3>
-              <p>${escapeHtml(item.desc)}</p>
-              <div style="font-size: 0.74rem; color: var(--blue-deep); font-weight: 700; margin-bottom: 8px;">
-                🧵 ${escapeHtml(item.fabric)}
-              </div>
-              <div class="size-picker" role="group" aria-label="เลือกไซซ์">
-                ${item.sizes
-                  .map((sz) => {
-                    const st = getSizeStock(item, sz);
-                    return `<button type="button" class="size-chip ${sz === currentSize ? "selected" : ""} ${st <= 0 ? "out-of-stock" : ""}" data-pid="${item.id}" data-size="${escapeHtml(sz)}">${escapeHtml(sz)}${st <= 0 ? " (หมด)" : ""}</button>`;
-                  })
-                  .join("")}
-              </div>
-            </div>
+        <article class="product-card" data-quickview="${escapeHtml(String(item.id))}" role="button" tabindex="0" aria-label="ดูรายละเอียด ${escapeHtml(item.name)}">
+          <div class="product-media">
+            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" />
           </div>
-
-          <div class="product-footer">
-            <div class="price-block">
-              <strong>${formatBaht(item.price)}</strong>
-              ${stockHint}
-            </div>
-            <div class="product-btn-group">
-              <button type="button" class="btn-outline-sm" style="padding: 7px 11px; font-size: 0.78rem;" data-quickview="${item.id}">ดูเพิ่ม</button>
-              <button type="button" class="btn-sm" style="padding: 8px 12px; font-size: 0.8rem;" data-addcart="${item.id}" ${currentStock <= 0 ? "disabled" : ""}>${currentStock <= 0 ? "สินค้าหมด" : "+ ตะกร้า"}</button>
-            </div>
+          <div class="product-minimal-info">
+            <h3>${escapeHtml(item.name)}</h3>
+            <span class="product-minimal-price">${formatBaht(item.price)}${totalStock <= 0 ? " · สินค้าหมด" : ""}</span>
           </div>
         </article>
       `;
@@ -873,24 +838,18 @@ document.getElementById("store-sort")?.addEventListener("change", (e) => {
 });
 
 document.getElementById("product-list").addEventListener("click", (e) => {
-  const sizeBtn = e.target.closest("[data-size]");
-  if (sizeBtn) {
-    const pid = Number(sizeBtn.dataset.pid);
-    selectedSizes[pid] = sizeBtn.dataset.size;
-    renderProducts();
-    return;
+  const card = e.target.closest("[data-quickview]");
+  if (card) {
+    openProductModal(card.dataset.quickview);
   }
-
-  const addBtn = e.target.closest("[data-addcart]");
-  if (addBtn) {
-    const pid = Number(addBtn.dataset.addcart);
-    addToCart(pid, selectedSizes[pid] || "4-5Y");
-    return;
-  }
-
-  const qvBtn = e.target.closest("[data-quickview]");
-  if (qvBtn) {
-    openProductModal(Number(qvBtn.dataset.quickview));
+});
+document.getElementById("product-list").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    const card = e.target.closest("[data-quickview]");
+    if (card) {
+      e.preventDefault();
+      openProductModal(card.dataset.quickview);
+    }
   }
 });
 
@@ -1078,7 +1037,7 @@ function syncMapPinPreview(rawUrl) {
   if (hintEl) {
     if (isValidUrl) {
       hintEl.style.display = "block";
-      hintEl.textContent = "✓ พร้อมแนบพิกัด Google Maps ไปกับออเดอร์ — กด \"ดูหมุดที่ปัก\" เพื่อตรวจสอบตำแหน่งได้ครับ";
+      hintEl.textContent = "พร้อมแนบพิกัด Google Maps ไปกับออเดอร์ — กด \"ดูหมุดที่ปัก\" เพื่อตรวจสอบตำแหน่งได้ครับ";
     } else {
       hintEl.style.display = "none";
       hintEl.textContent = "";
@@ -1169,7 +1128,7 @@ document.getElementById("payment-slip-input")?.addEventListener("change", async 
     pendingSlipDataUrl = await compressSlipImage(file);
     pendingSlipFileName = file.name;
     if (previewImg) previewImg.src = pendingSlipDataUrl;
-    if (fileNameEl) fileNameEl.textContent = `✓ แนบสลิปแล้ว: ${file.name}`;
+    if (fileNameEl) fileNameEl.textContent = `แนบสลิปแล้ว: ${file.name}`;
     if (previewBox) previewBox.style.display = "flex";
     showToast("แนบสลิปโอนเงินเรียบร้อยแล้ว!");
   } catch {
@@ -1200,7 +1159,7 @@ document.getElementById("apply-promo-btn").addEventListener("click", () => {
   if (promoCodes[code]) {
     activePromoCode = code;
     msgEl.style.color = "#0f766e";
-    msgEl.textContent = `✓ ใช้โค้ด ${code} สำเร็จ: ${promoCodes[code].desc}`;
+    msgEl.textContent = `ใช้โค้ด ${code} สำเร็จ: ${promoCodes[code].desc}`;
     showToast(`ใช้โค้ดส่วนลด ${code} สำเร็จ!`);
   } else {
     activePromoCode = "";
@@ -1257,7 +1216,7 @@ document.getElementById("drawer-go-checkout").addEventListener("click", () => {
   closeDrawer();
   navigateTo("checkout");
 });
-document.getElementById("hero-open-checkout").addEventListener("click", () => {
+document.getElementById("hero-open-checkout")?.addEventListener("click", () => {
   navigateTo("checkout");
 });
 
@@ -1295,15 +1254,15 @@ function normalizeOrderStatus(rawStatus) {
 function getOrderStatusMeta(rawStatus) {
   const normalized = normalizeOrderStatus(rawStatus);
   if (normalized === "จัดส่งแล้ว") {
-    return { label: "🚚 จัดส่งแล้ว", text: normalized, cls: "status-shipped" };
+    return { label: "จัดส่งแล้ว", text: normalized, cls: "status-shipped" };
   }
   if (normalized === "ยืนยันแล้ว (รอแพ็ก)") {
-    return { label: "📦 ยืนยันแล้ว (รอแพ็ก)", text: normalized, cls: "status-packed" };
+    return { label: "ยืนยันแล้ว (รอแพ็ก)", text: normalized, cls: "status-packed" };
   }
   if (normalized === "ยกเลิก / สลิปไม่ถูกต้อง") {
-    return { label: "❌ ยกเลิก / สลิปไม่ถูกต้อง", text: normalized, cls: "status-cancelled" };
+    return { label: "ยกเลิก / สลิปไม่ถูกต้อง", text: normalized, cls: "status-cancelled" };
   }
-  return { label: "⏳ รอตรวจสลิป", text: normalized, cls: "status-pending" };
+  return { label: "รอตรวจสลิป", text: normalized, cls: "status-pending" };
 }
 
 function getCustomerOrdersList() {
@@ -1342,7 +1301,7 @@ function renderCustomerOrderHistory() {
   }
   const orders = getCustomerOrdersList();
   if (orders.length === 0) {
-    container.innerHTML = `<p style="font-size: 0.86rem; color: var(--muted); padding: 14px; background: #f8fafc; border-radius: 14px;">ยังไม่มีประวัติคำสั่งซื้อสำหรับบัญชี ${escapeHtml(user.email || user.name)} เมื่อสั่งซื้อแล้วสถานะและเลขพัสดุจะอัปเดตที่ช่องนี้ทันทีครับ</p>`;
+    container.innerHTML = `<p style="font-size: 0.86rem; color: var(--muted); padding: 14px; background: var(--bg-ivory); border: 1px solid var(--border); border-radius: 0px;">ยังไม่มีประวัติคำสั่งซื้อสำหรับบัญชี ${escapeHtml(user.email || user.name)} เมื่อสั่งซื้อแล้วสถานะและเลขพัสดุจะอัปเดตที่ช่องนี้ทันทีครับ</p>`;
     return;
   }
   container.innerHTML = orders
@@ -1352,7 +1311,7 @@ function renderCustomerOrderHistory() {
       const trackingHtml = o.trackingNumber
         ? `<div class="cust-tracking-pill">
              <span>เลขพัสดุ (${escapeHtml(o.shippingCarrier || "ขนส่ง")}): <strong>${escapeHtml(o.trackingNumber)}</strong></span>
-             <button type="button" class="btn-outline-sm" data-copy-tracking="${escapeHtml(o.trackingNumber)}" style="padding: 3px 10px; font-size: 0.74rem;">📋 คัดลอก</button>
+             <button type="button" class="btn-outline-sm" data-copy-tracking="${escapeHtml(o.trackingNumber)}" style="padding: 4px 12px; font-size: 0.74rem;">คัดลอกเลขพัสดุ</button>
            </div>`
         : `<div class="cust-tracking-empty">เลขพัสดุ: ยังไม่ออกเลขพัสดุ (รอร้านจัดส่ง)</div>`;
       return `
@@ -1447,15 +1406,15 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
     try {
       await window.fridayFirebaseDb.updateOrder(orderId, nextPayload);
       if (nextPayload.status === "จัดส่งแล้ว" && nextPayload.trackingNumber !== undefined) {
-        showToast(`บันทึกเลขพัสดุและแจ้ง "จัดส่งแล้ว" (${orderId}) เรียบร้อย ✓`);
+        showToast(`บันทึกเลขพัสดุและแจ้ง "จัดส่งแล้ว" (${orderId}) เรียบร้อย`);
       } else if (nextPayload.status === "ยืนยันแล้ว (รอแพ็ก)") {
-        showToast(`ยืนยันสลิป ${orderId} ("รอแพ็ก") และตัดสต็อกอัตโนมัติแล้ว ✓`);
+        showToast(`ยืนยันสลิป ${orderId} ("รอแพ็ก") และตัดสต็อกอัตโนมัติแล้ว`);
       } else if (nextPayload.status === "ยกเลิก / สลิปไม่ถูกต้อง") {
         showToast(`อัปเดตสถานะ ${orderId}: ยกเลิก / สลิปไม่ถูกต้อง`);
       } else if (nextPayload.status) {
-        showToast(`เปลี่ยนสถานะ ${orderId} เป็น "${nextPayload.status}" แล้ว ✓`);
+        showToast(`เปลี่ยนสถานะ ${orderId} เป็น "${nextPayload.status}" แล้ว`);
       } else if (nextPayload.trackingNumber !== undefined) {
-        showToast(`บันทึกเลขพัสดุของ ${orderId} ลง Firestore แล้ว ✓`);
+        showToast(`บันทึกเลขพัสดุของ ${orderId} ลง Firestore แล้ว`);
       }
     } catch (err) {
       console.warn("Firestore updateOrder error:", err?.code || err?.message);
@@ -1503,7 +1462,7 @@ function buildA6ShippingLabelHtml(order) {
       <div class="a6-block a6-receiver">
         <div class="a6-block-tag">ผู้รับ (TO)</div>
         <div class="a6-recv-name">${escapeHtml(order.customerName || "-")}</div>
-        <div class="a6-recv-phone">📞 โทร: ${escapeHtml(order.contact || "-")}</div>
+        <div class="a6-recv-phone">โทร: ${escapeHtml(order.contact || "-")}</div>
         <div class="a6-recv-addr">${escapeHtml(fullAddr)}</div>
         ${order.storeNote ? `<div class="a6-recv-note">หมายเหตุถึงร้าน: ${escapeHtml(order.storeNote)}</div>` : ""}
       </div>
@@ -1560,13 +1519,13 @@ function openShippingLabelModal(orderId) {
   if (!order) return;
   openModal(`
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-      <h3>🏷️ ใบปะหน้าพัสดุขนาด A6 · ${escapeHtml(order.orderId)}</h3>
-      <button type="button" class="btn-outline-sm" id="a6-lb-close">✕ ปิด</button>
+      <h3>ใบปะหน้าพัสดุขนาด A6 · ${escapeHtml(order.orderId)}</h3>
+      <button type="button" class="btn-outline-sm" id="a6-lb-close">ปิด</button>
     </div>
     <div class="a6-preview-frame">${buildA6ShippingLabelHtml(order)}</div>
     <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap;">
       <button type="button" class="btn-outline-sm" id="a6-lb-cancel">ปิดหน้าต่าง</button>
-      <button type="button" class="btn-primary" id="a6-lb-print-btn">🖨️ สั่งพิมพ์ใบปะหน้า (A6)</button>
+      <button type="button" class="btn-primary" id="a6-lb-print-btn">สั่งพิมพ์ใบปะหน้า (A6)</button>
     </div>
   `);
   document.getElementById("a6-lb-close")?.addEventListener("click", closeModal);
@@ -1582,22 +1541,22 @@ function openSlipLightbox(orderId) {
     ? `${order.houseAddress} แขวง/ตำบล ${order.subdistrict || "-"} เขต/อำเภอ ${order.district || "-"} จ.${order.province || "-"} ${order.zipcode || ""}`
     : order.addressNote || "-";
   const mapBtn = order.mapLink && /^https?:\/\//i.test(order.mapLink)
-    ? `<a href="${escapeHtml(order.mapLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm" style="display:inline-flex;align-items:center;gap:4px;">📍 เปิดหมุดนำทาง Google Maps</a>`
+    ? `<a href="${escapeHtml(order.mapLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm" style="display:inline-flex;align-items:center;gap:4px;">เปิดหมุดนำทาง Google Maps</a>`
     : "";
 
   openModal(`
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
-      <h3>🧾 สลิปและรายละเอียดออเดอร์ ${escapeHtml(order.orderId)}</h3>
-      <button type="button" class="btn-outline-sm" id="slip-lb-close">✕ ปิด</button>
+      <h3>สลิปและรายละเอียดออเดอร์ ${escapeHtml(order.orderId)}</h3>
+      <button type="button" class="btn-outline-sm" id="slip-lb-close">ปิด</button>
     </div>
     <div style="text-align: center; margin-bottom: 14px;">
       ${
         order.slipDataUrl
-          ? `<img src="${escapeHtml(order.slipDataUrl)}" alt="Slip ${escapeHtml(order.orderId)}" style="max-width: 100%; max-height: 340px; border-radius: 14px; border: 1px solid #cbd5e1;" />`
-          : `<p style="color: var(--muted); padding: 24px; background: #f8fafc; border-radius: 12px;">ไม่มีรูปสลิปแนบในออเดอร์นี้</p>`
+          ? `<img src="${escapeHtml(order.slipDataUrl)}" alt="Slip ${escapeHtml(order.orderId)}" style="max-width: 100%; max-height: 340px; border: 1px solid #EAE6E1;" />`
+          : `<p style="color: var(--muted); padding: 24px; background: #FAF8F6; border: 1px solid #EAE6E1;">ไม่มีรูปสลิปแนบในออเดอร์นี้</p>`
       }
     </div>
-    <div style="background: #f8fafc; border-radius: 14px; padding: 12px; font-size: 0.86rem; line-height: 1.55;">
+    <div style="background: #FAF8F6; border: 1px solid #EAE6E1; padding: 14px; font-size: 0.86rem; line-height: 1.6;">
       <div style="margin-bottom: 6px;"><strong>สถานะ:</strong> <span class="order-status-pill ${meta.cls}">${meta.label}</span></div>
       <div><strong>เลขพัสดุ:</strong> ${order.trackingNumber ? `<code>${escapeHtml(order.trackingNumber)}</code>` : "-"}</div>
       <div><strong>วัน-เวลา:</strong> ${new Date(order.timestamp).toLocaleString("th-TH")}</div>
@@ -1607,10 +1566,10 @@ function openSlipLightbox(orderId) {
       <div><strong>ขนส่งที่เลือก:</strong> ${escapeHtml(order.deliveryMethod || order.shippingCarrier || "-")}</div>
       <div><strong>สินค้า:</strong> ${escapeHtml(order.items)}</div>
       <div><strong>หมายเหตุถึงร้าน:</strong> ${escapeHtml(order.storeNote || "-")}</div>
-      <div><strong>ยอดโอนสุทธิ:</strong> <strong style="color: var(--pink-deep);">${formatBaht(order.totalAmount)}</strong></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <div><strong>ยอดโอนสุทธิ:</strong> <strong>${formatBaht(order.totalAmount)}</strong></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
         ${mapBtn}
-        <button type="button" class="btn-sm" id="slip-lb-print-a6">🏷️ พิมพ์ใบปะหน้าพัสดุ (A6)</button>
+        <button type="button" class="btn-sm" id="slip-lb-print-a6">พิมพ์ใบปะหน้าพัสดุ (A6)</button>
       </div>
     </div>
   `);
@@ -1682,7 +1641,7 @@ function renderAdminSlips() {
   });
 
   if (filtered.length === 0) {
-    container.innerHTML = `<p style="font-size: 0.88rem; color: var(--muted); padding: 14px; background: #f8fafc; border-radius: 14px;">ยังไม่มีสลิปหรือคำสั่งซื้อในเงื่อนไขวัน/เดือน/ปี/สถานะที่เลือกครับ</p>`;
+    container.innerHTML = `<p style="font-size: 0.88rem; color: var(--muted); padding: 14px; background: var(--bg-ivory); border: 1px solid var(--border); border-radius: 0px;">ยังไม่มีสลิปหรือคำสั่งซื้อในเงื่อนไขวัน/เดือน/ปี/สถานะที่เลือกครับ</p>`;
     return;
   }
 
@@ -1705,7 +1664,7 @@ function renderAdminSlips() {
         (s, x) => (normalizeOrderStatus(x.status) === "ยกเลิก / สลิปไม่ถูกต้อง" ? s : s + Number(x.totalAmount || 0)),
         0
       );
-      const headingText = `📅 วันที่ ${day} ${THAI_MONTHS[month] || month} ${year + 543} (${key})`;
+      const headingText = `วันที่ ${day} ${THAI_MONTHS[month] || month} ${year + 543} (${key})`;
       const cardsHtml = grp.items
         .map((o) => {
           const dt = o.timestamp ? new Date(o.timestamp) : null;
@@ -1724,7 +1683,7 @@ function renderAdminSlips() {
 
           const thumb = o.slipDataUrl
             ? `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(o.orderId)}" title="คลิกดูสลิปขนาดเต็ม"><img src="${escapeHtml(o.slipDataUrl)}" alt="สลิป ${escapeHtml(o.orderId)}" /></button>`
-            : `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(o.orderId)}" style="width:72px;height:92px;border-radius:10px;border:1px dashed #cbd5e1;font-size:0.72rem;color:#64748b;">ไม่มีสลิป</button>`;
+            : `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(o.orderId)}" style="width:72px;height:92px;border:1px solid #EAE6E1;font-size:0.72rem;color:#6E6E73;">ไม่มีสลิป</button>`;
 
           return `
             <div class="slip-admin-card">
@@ -1734,32 +1693,32 @@ function renderAdminSlips() {
                   <strong>${escapeHtml(o.orderId)} · ${formatBaht(o.totalAmount)}</strong>
                   <span class="order-status-pill ${meta.cls}">${meta.label}</span>
                 </div>
-                <div style="font-size:0.76rem;color:var(--muted);">🕒 ${escapeHtml(dateTimeStr)} น. · 🚚 ${escapeHtml(o.deliveryMethod || o.shippingCarrier || "-")}</div>
+                <div style="font-size:0.76rem;color:var(--muted);">เวลา ${escapeHtml(dateTimeStr)} น. · ${escapeHtml(o.deliveryMethod || o.shippingCarrier || "-")}</div>
 
                 <div class="slip-details-box">
-                  <div><strong>👤 ผู้รับ:</strong> ${escapeHtml(o.customerName)} · <strong>โทร:</strong> ${escapeHtml(o.contact)}</div>
-                  <div><strong>📍 ที่อยู่จัดส่ง:</strong> ${escapeHtml(fullAddr)}</div>
-                  <div><strong>🛍️ สินค้า:</strong> ${itemsDisplay}</div>
-                  <div><strong>💬 หมายเหตุ:</strong> ${escapeHtml(o.storeNote || "-")} ${o.promoCode && o.promoCode !== "-" ? `· <strong>โค้ด:</strong> ${escapeHtml(o.promoCode)}` : ""}</div>
-                  ${o.stockDeducted ? `<div style="color:#0f766e;font-weight:600;">✓ ตัดสต็อกสินค้าแล้ว</div>` : ""}
+                  <div><strong>ผู้รับ:</strong> ${escapeHtml(o.customerName)} · <strong>โทร:</strong> ${escapeHtml(o.contact)}</div>
+                  <div><strong>ที่อยู่จัดส่ง:</strong> ${escapeHtml(fullAddr)}</div>
+                  <div><strong>สินค้า:</strong> ${itemsDisplay}</div>
+                  <div><strong>หมายเหตุ:</strong> ${escapeHtml(o.storeNote || "-")} ${o.promoCode && o.promoCode !== "-" ? `· <strong>โค้ด:</strong> ${escapeHtml(o.promoCode)}` : ""}</div>
+                  ${o.stockDeducted ? `<div style="color:#4A6B5D;font-weight:500;">ตัดสต็อกสินค้าแล้ว</div>` : ""}
                 </div>
 
                 <div class="slip-status-actions" role="group" aria-label="จัดการสถานะออเดอร์">
-                  <button type="button" class="slip-status-btn btn-confirm-pack ${curStatus === "ยืนยันแล้ว (รอแพ็ก)" ? "active" : ""}" data-confirm-pack="${escapeHtml(o.orderId)}">✓ ยืนยันสลิป / รอแพ็ก</button>
-                  <button type="button" class="slip-status-btn btn-cancel-slip ${curStatus === "ยกเลิก / สลิปไม่ถูกต้อง" ? "active" : ""}" data-cancel-order="${escapeHtml(o.orderId)}">✕ ยกเลิก / สลิปไม่ถูกต้อง</button>
+                  <button type="button" class="slip-status-btn btn-confirm-pack ${curStatus === "ยืนยันแล้ว (รอแพ็ก)" ? "active" : ""}" data-confirm-pack="${escapeHtml(o.orderId)}">ยืนยันสลิป / รอแพ็ก</button>
+                  <button type="button" class="slip-status-btn btn-cancel-slip ${curStatus === "ยกเลิก / สลิปไม่ถูกต้อง" ? "active" : ""}" data-cancel-order="${escapeHtml(o.orderId)}">ยกเลิก / สลิปไม่ถูกต้อง</button>
                 </div>
 
                 <div class="slip-tracking-row">
                   <input type="text" class="slip-tracking-input" data-tracking-input="${escapeHtml(o.orderId)}" value="${escapeHtml(o.trackingNumber || "")}" placeholder="เลขพัสดุ (Tracking Number)" aria-label="เลขพัสดุ ${escapeHtml(o.orderId)}" />
-                  <button type="button" class="btn-sm" data-ship-tracking="${escapeHtml(o.orderId)}" style="padding:5px 11px;font-size:0.74rem;white-space:nowrap;">🚚 บันทึกและแจ้งจัดส่งแล้ว</button>
+                  <button type="button" class="btn-sm" data-ship-tracking="${escapeHtml(o.orderId)}" style="padding:5px 11px;font-size:0.74rem;white-space:nowrap;">บันทึกและแจ้งจัดส่งแล้ว</button>
                 </div>
 
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-                  <button type="button" class="btn-outline-sm" data-view-slip="${escapeHtml(o.orderId)}" style="padding:4px 9px;font-size:0.74rem;">🔍 ดูสลิปขนาดเต็ม</button>
-                  <button type="button" class="btn-sm" data-print-label="${escapeHtml(o.orderId)}" style="padding:4px 10px;font-size:0.74rem;">🏷️ พิมพ์ใบปะหน้า (A6)</button>
+                  <button type="button" class="btn-outline-sm" data-view-slip="${escapeHtml(o.orderId)}" style="padding:4px 9px;font-size:0.74rem;">ดูสลิปขนาดเต็ม</button>
+                  <button type="button" class="btn-sm" data-print-label="${escapeHtml(o.orderId)}" style="padding:4px 10px;font-size:0.74rem;">พิมพ์ใบปะหน้า (A6)</button>
                   ${
                     o.mapLink && /^https?:\/\//i.test(o.mapLink)
-                      ? `<a href="${escapeHtml(o.mapLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm" style="padding:4px 10px;font-size:0.74rem;text-decoration:none;border-color:#93c5fd;color:#1d4ed8;background:#eff6ff;">🗺️ เปิดหมุดนำทาง Google Maps</a>`
+                      ? `<a href="${escapeHtml(o.mapLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm" style="padding:4px 10px;font-size:0.74rem;text-decoration:none;border-color:var(--blue-accent);color:var(--blue-accent);background:#FAF8F6;">เปิดหมุดนำทาง Google Maps</a>`
                       : ""
                   }
                 </div>
@@ -1886,13 +1845,17 @@ function renderDashboard() {
     }
   });
 
-  let cloudBadgeText = "🟢 Firebase Cloud Connected";
+  let cloudBadgeText = "Firebase Cloud Connected";
+  let cloudBadgeColor = "#4A6B5D";
   if (cloudConnectionState === "connecting") {
-    cloudBadgeText = "🟡 กำลังเชื่อมต่อ Firebase...";
+    cloudBadgeText = "กำลังเชื่อมต่อ Firebase...";
+    cloudBadgeColor = "#6E6E73";
   } else if (cloudConnectionState === "permission-denied") {
-    cloudBadgeText = "🔴 ตรวจสอบ Firestore Rules";
+    cloudBadgeText = "ตรวจสอบ Firestore Rules";
+    cloudBadgeColor = "#991b1b";
   } else if (cloudConnectionState === "error") {
-    cloudBadgeText = "🟡 เชื่อมต่อชั่วคราวขัดข้อง";
+    cloudBadgeText = "เชื่อมต่อชั่วคราวขัดข้อง";
+    cloudBadgeColor = "#92400e";
   }
 
   const rulesAlertEl = document.getElementById("firestore-rules-alert");
@@ -1921,7 +1884,7 @@ function renderDashboard() {
     </div>
     <div class="kpi-card">
       <span>สถานะเชื่อมต่อฐานข้อมูล Cloud</span>
-      <strong style="font-size: 1.02rem; margin-top: 8px; color: ${cloudConnectionState === "connected" ? "#0f766e" : ""};">${cloudBadgeText}</strong>
+      <strong style="font-size: 1rem; margin-top: 8px; color: ${cloudBadgeColor};">${cloudBadgeText}</strong>
     </div>
   `;
 
@@ -1938,8 +1901,8 @@ function renderDashboard() {
       lowCardEl.innerHTML = `
         <div class="low-stock-banner is-ok">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <strong style="color:#166534;font-size:0.9rem;">✅ สถานะสต็อกปกติ: ทุกไซส์ยังเหลือมากกว่า 2 ชิ้น</strong>
-            <button type="button" class="btn-outline-sm" data-dash-jump="inventory" style="padding:4px 10px;font-size:0.76rem;">📦 จัดการสินค้า &amp; สต็อก →</button>
+            <strong style="color:#4A6B5D;font-size:0.9rem;">สถานะสต็อกปกติ: ทุกไซส์ยังเหลือมากกว่า 2 ชิ้น</strong>
+            <button type="button" class="btn-outline-sm" data-dash-jump="inventory" style="padding:4px 10px;font-size:0.76rem;">จัดการสินค้า &amp; สต็อก →</button>
           </div>
         </div>
       `;
@@ -1948,13 +1911,13 @@ function renderDashboard() {
         .slice(0, 12)
         .map(
           (a) =>
-            `<span class="low-stock-chip ${a.qty === 0 ? "is-zero" : ""}">${a.qty === 0 ? "🔴 หมด:" : "⚠️ เหลือ " + a.qty + ":"} ${escapeHtml(a.name)} [${escapeHtml(a.size)}]</span>`
+            `<span class="low-stock-chip ${a.qty === 0 ? "is-zero" : ""}">${a.qty === 0 ? "หมด:" : "เหลือ " + a.qty + ":"} ${escapeHtml(a.name)} [${escapeHtml(a.size)}]</span>`
         )
         .join("");
       lowCardEl.innerHTML = `
         <div class="low-stock-banner">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <strong style="color:#991b1b;font-size:0.94rem;">🚨 แจ้งเตือนสินค้าใกล้หมดสต็อก (${lowAlerts.length} รายการไซซ์เหลือ ≤ 2 ชิ้น)</strong>
+            <strong style="color:#991b1b;font-size:0.94rem;">แจ้งเตือนสินค้าใกล้หมดสต็อก (${lowAlerts.length} รายการไซซ์เหลือ ≤ 2 ชิ้น)</strong>
             <button type="button" class="btn-outline-sm" data-dash-jump="inventory" style="padding:4px 11px;font-size:0.78rem;border-color:#fca5a5;color:#991b1b;">เติมสต็อกเลย →</button>
           </div>
           <div class="low-stock-list">${chips}${lowAlerts.length > 12 ? `<span class="low-stock-chip">และอีก ${lowAlerts.length - 12} รายการ...</span>` : ""}</div>
@@ -1979,7 +1942,7 @@ function renderDashboard() {
             return `
               <div class="chart-bar-row">
                 <span style="width: 116px; display: inline-flex; gap: 6px; align-items: center;"><span>#${idx + 1}</span><strong>${escapeHtml(sz)}</strong></span>
-                <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,#f472b6,#60a5fa);"></div></div>
+                <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${pct}%;background:var(--slate-blue);"></div></div>
                 <strong>${qty} ชิ้น</strong>
               </div>
             `;
@@ -1991,13 +1954,13 @@ function renderDashboard() {
     <div class="studio-box">
       <h4 style="margin-bottom: 10px;">สัดส่วนสินค้า Boys vs Girls (${totalCategoryQty > 0 ? "จากออเดอร์จริง" : "ยังไม่มีออเดอร์ — รอรับรายการแรก"})</h4>
       <div class="chart-bar-row">
-        <span style="width: 110px;">👦 Boys (${boysCount})</span>
-        <div class="chart-bar-track"><div class="chart-bar-fill" style="width: ${totalCategoryQty > 0 ? boysPct : 0}%; background: linear-gradient(90deg, #81d4fa, #4aa3df);"></div></div>
+        <span style="width: 110px;">Boys (${boysCount})</span>
+        <div class="chart-bar-track"><div class="chart-bar-fill" style="width: ${totalCategoryQty > 0 ? boysPct : 0}%; background: #6F8CA3;"></div></div>
         <strong>${totalCategoryQty > 0 ? boysPct : 0}%</strong>
       </div>
       <div class="chart-bar-row">
-        <span style="width: 110px;">👧 Girls (${girlsCount})</span>
-        <div class="chart-bar-track"><div class="chart-bar-fill" style="width: ${totalCategoryQty > 0 ? girlsPct : 0}%; background: linear-gradient(90deg, #ffa6cb, #ec6b9f);"></div></div>
+        <span style="width: 110px;">Girls (${girlsCount})</span>
+        <div class="chart-bar-track"><div class="chart-bar-fill" style="width: ${totalCategoryQty > 0 ? girlsPct : 0}%; background: #D8B4BC;"></div></div>
         <strong>${totalCategoryQty > 0 ? girlsPct : 0}%</strong>
       </div>
     </div>
@@ -2013,9 +1976,9 @@ function renderDashboard() {
               .slice(0, 4)
               .map(
                 (o) => `
-              <div style="display: flex; justify-content: space-between; font-size: 0.84rem; padding: 6px 0; border-bottom: 1px dashed rgba(148,163,184,0.25);">
+              <div style="display: flex; justify-content: space-between; font-size: 0.84rem; padding: 6px 0; border-bottom: 1px solid #EAE6E1;">
                 <span><strong>${escapeHtml(o.orderId)}</strong> · ${escapeHtml(o.customerName)} (${escapeHtml(o.shippingCarrier || "-")})</span>
-                <strong style="color: var(--pink-deep);">${formatBaht(o.totalAmount)}</strong>
+                <strong>${formatBaht(o.totalAmount)}</strong>
               </div>
             `
               )
@@ -2024,12 +1987,12 @@ function renderDashboard() {
     </div>
 
     <div class="studio-box" id="dash-top-sizes-box">
-      <h4 style="margin-bottom: 10px;">📏 Top Selling Sizes (ไซซ์ขายดีอันดับต้น)</h4>
+      <h4 style="margin-bottom: 10px;">Top Selling Sizes (ไซซ์ขายดีอันดับต้น)</h4>
       ${topSizesHtml}
     </div>
 
     <div class="studio-box" id="dash-promo-stats-box">
-      <h4 style="margin-bottom: 6px;">🎟️ สถิติการใช้โค้ดส่วนลด</h4>
+      <h4 style="margin-bottom: 6px;">สถิติการใช้โค้ดส่วนลด</h4>
       <div class="promo-stat-grid">
         <div class="promo-stat-card">
           <code>FRIDAY10</code>
@@ -2080,7 +2043,7 @@ document.addEventListener("click", (e) => {
   }
 });
 
-async function persistProductRecord(prodRecord, toastMsg = "บันทึกข้อมูลสินค้าลง Firestore แล้ว ✓") {
+async function persistProductRecord(prodRecord, toastMsg = "บันทึกข้อมูลสินค้าลง Firestore แล้ว") {
   const normalized = normalizeProductRecord(prodRecord);
   const idx = products.findIndex((p) => String(p.id) === String(normalized.id));
   if (idx >= 0) {
@@ -2132,7 +2095,7 @@ function renderAdminInventory() {
   });
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<p style="font-size:0.88rem;color:var(--muted);padding:14px;background:#f8fafc;border-radius:14px;">ไม่พบสินค้าในเงื่อนไขที่เลือก</p>`;
+    listEl.innerHTML = `<p style="font-size:0.88rem;color:var(--muted);padding:14px;background:var(--bg-ivory);border:1px solid var(--border);border-radius:0px;">ไม่พบสินค้าในเงื่อนไขที่เลือก</p>`;
     return;
   }
 
@@ -2165,9 +2128,9 @@ function renderAdminInventory() {
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="inv-toggle-btn ${isActive ? "is-active" : "is-paused"}" data-inv-toggle="${escapeHtml(String(p.id))}">
-                  ${isActive ? "🟢 เปิดขาย" : "🔴 ปิดการขาย"}
+                  ${isActive ? "เปิดขายอยู่" : "ปิดการขาย"}
                 </button>
-                <button type="button" class="btn-outline-sm" data-inv-edit="${escapeHtml(String(p.id))}" style="padding:5px 11px;font-size:0.76rem;">✏️ แก้ไขข้อมูล</button>
+                <button type="button" class="btn-outline-sm" data-inv-edit="${escapeHtml(String(p.id))}" style="padding:5px 11px;font-size:0.76rem;">แก้ไขข้อมูล</button>
               </div>
             </div>
 
@@ -2178,7 +2141,7 @@ function renderAdminInventory() {
                 ราคาขาย (฿):
                 <input type="number" min="1" class="inv-price-input" data-inv-price="${escapeHtml(String(p.id))}" value="${Number(p.price)}" />
               </label>
-              <button type="button" class="btn-sm" data-inv-save="${escapeHtml(String(p.id))}" style="padding:6px 14px;font-size:0.78rem;">💾 บันทึกสต็อก &amp; ราคา</button>
+              <button type="button" class="btn-sm" data-inv-save="${escapeHtml(String(p.id))}" style="padding:6px 14px;font-size:0.78rem;">บันทึกสต็อก &amp; ราคา</button>
             </div>
           </div>
         </div>
@@ -2196,8 +2159,8 @@ function openProductEditorModal(productId = null) {
 
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h3>${existing ? `✏️ แก้ไขสินค้า #${escapeHtml(String(existing.id))}` : "➕ เพิ่มสินค้าใหม่ลง Firestore"}</h3>
-      <button type="button" class="btn-outline-sm" id="pe-close-btn">✕ ปิด</button>
+      <h3>${existing ? `แก้ไขสินค้า #${escapeHtml(String(existing.id))}` : "เพิ่มสินค้าใหม่ลง Firestore"}</h3>
+      <button type="button" class="btn-outline-sm" id="pe-close-btn">ปิด</button>
     </div>
     <form id="product-editor-form">
       <div class="form-group">
@@ -2231,7 +2194,7 @@ function openProductEditorModal(productId = null) {
           <label for="pe-wedding">คอลเลกชันงานแต่ง</label>
           <select id="pe-wedding">
             <option value="false" ${!existing?.isWedding ? "selected" : ""}>แฟชั่นทั่วไป</option>
-            <option value="true" ${existing?.isWedding ? "selected" : ""}>🎩 ชุดงานแต่ง (Wedding)</option>
+            <option value="true" ${existing?.isWedding ? "selected" : ""}>ชุดงานแต่ง (Wedding)</option>
           </select>
         </div>
       </div>
@@ -2253,7 +2216,7 @@ function openProductEditorModal(productId = null) {
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
         <button type="button" class="btn-outline-sm" id="pe-cancel-btn">ยกเลิก</button>
-        <button type="submit" class="btn-primary">💾 บันทึกขึ้น Firestore</button>
+        <button type="submit" class="btn-primary">บันทึกขึ้น Firestore</button>
       </div>
     </form>
   `);
@@ -2292,7 +2255,7 @@ function openProductEditorModal(productId = null) {
     closeModal();
     await persistProductRecord(
       updated,
-      existing ? `อัปเดตสินค้า "${updated.name}" ลง Firestore แล้ว ✓` : `เพิ่มสินค้าใหม่ "${updated.name}" ลง Firestore แล้ว ✓`
+      existing ? `อัปเดตสินค้า "${updated.name}" ลง Firestore แล้ว` : `เพิ่มสินค้าใหม่ "${updated.name}" ลง Firestore แล้ว`
     );
   });
 }
@@ -2304,7 +2267,7 @@ document.getElementById("inv-seed-cloud-btn")?.addEventListener("click", async (
   if (!window.fridayFirebaseDb?.seedProducts) return;
   try {
     await window.fridayFirebaseDb.seedProducts(products);
-    showToast(`ซิงค์สินค้าทั้งหมด ${products.length} รายการขึ้น Firestore เรียบร้อยแล้ว ✓`);
+    showToast(`ซิงค์สินค้าทั้งหมด ${products.length} รายการขึ้น Firestore เรียบร้อยแล้ว`);
   } catch (err) {
     showToast(`ซิงค์ไม่สำเร็จ: ${err?.code || err?.message}`);
   }
@@ -2319,7 +2282,7 @@ document.getElementById("admin-inventory-list")?.addEventListener("click", async
     const nextActive = prod.isActive === false;
     await persistProductRecord(
       { ...prod, isActive: nextActive },
-      nextActive ? `เปิดการขาย "${prod.name}" แล้ว ✓` : `ปิดการขาย "${prod.name}" ชั่วคราวแล้ว ✓`
+      nextActive ? `เปิดการขาย "${prod.name}" แล้ว` : `ปิดการขาย "${prod.name}" ชั่วคราวแล้ว`
     );
     return;
   }
@@ -2343,7 +2306,7 @@ document.getElementById("admin-inventory-list")?.addEventListener("click", async
     });
     await persistProductRecord(
       { ...prod, price: nextPrice, sizeStock: nextStock },
-      `บันทึกสต็อกและราคา "${prod.name}" ลง Firestore แล้ว ✓`
+      `บันทึกสต็อกและราคา "${prod.name}" ลง Firestore แล้ว`
     );
   }
 });
@@ -2374,7 +2337,7 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
   }
 
   const confirmBtn = document.getElementById("confirm-order-btn");
-  const defaultBtnText = "✅ ยืนยันคำสั่งซื้อสินค้า";
+  const defaultBtnText = "ยืนยันคำสั่งซื้อสินค้า";
   if (confirmBtn) {
     confirmBtn.disabled = true;
     confirmBtn.textContent = "กำลังบันทึกออเดอร์ลง Firebase Cloud...";
@@ -2453,7 +2416,7 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
       status: "รอตรวจสลิป"
     };
 
-    let cloudNote = "บันทึกออเดอร์และสลิปเข้าสู่ Firebase Firestore (collection: orders) สถานะ: รอตรวจสลิป ✓";
+    let cloudNote = "บันทึกออเดอร์และสลิปเข้าสู่ Firebase Firestore (collection: orders) สถานะ: รอตรวจสลิป";
     let savedToFirestore = false;
     if (window.fridayFirebaseDb?.saveOrder) {
       try {
@@ -2488,7 +2451,7 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
           new Promise((res) => setTimeout(res, 6000))
         ]);
         if (savedToFirestore) {
-          cloudNote = "บันทึกเข้า Firebase Cloud (orders) และส่งเข้า Google Apps Script Webhook เรียบร้อย ✓";
+          cloudNote = "บันทึกเข้า Firebase Cloud (orders) และส่งเข้า Google Apps Script Webhook เรียบร้อย";
         }
       } catch {}
     }
@@ -2555,7 +2518,7 @@ document.getElementById("track-order-btn").addEventListener("click", async () =>
     ? `<div><strong>เลขพัสดุ (${escapeHtml(found.shippingCarrier || "-")}):</strong> <code>${escapeHtml(found.trackingNumber)}</code></div>`
     : `<div><strong>เลขพัสดุ:</strong> รอร้านจัดส่งและอัปเดตเลขพัสดุ</div>`;
   resEl.innerHTML = `
-    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px 12px; border-radius: 12px; color: #166534;">
+    <div style="background: #f2f6f3; border: 1px solid #b8cebe; padding: 12px 14px; border-radius: 0px; color: #2c5e3f;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
         <strong>รหัส: ${escapeHtml(found.orderId)}</strong>
         <span class="order-status-pill ${meta.cls}">${meta.label}</span>
@@ -2586,51 +2549,76 @@ modalBackdrop.addEventListener("click", (e) => {
 });
 
 function openProductModal(productId) {
-  const p = products.find((x) => x.id === productId);
+  const p = products.find((x) => String(x.id) === String(productId));
   if (!p) return;
-  const currentSize = selectedSizes[p.id] || p.sizes[1];
-  openModal(`
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-      <span class="cat-tag ${p.category}">${p.label}</span>
-      <button type="button" class="btn-outline-sm" id="modal-close-btn">✕ ปิด</button>
-    </div>
-    <img src="${p.image}" alt="${p.name}" style="width: 100%; max-height: 280px; object-fit: cover; border-radius: 18px; margin-bottom: 14px;" />
-    <h3 style="font-size: 1.25rem; margin-bottom: 6px;">${p.name}</h3>
-    <p style="font-size: 0.92rem; color: var(--muted); margin-bottom: 10px;">${p.desc}</p>
-    <p style="font-size: 0.85rem; color: var(--blue-deep); font-weight: 700; margin-bottom: 12px;">🧵 เนื้อผ้า: ${p.fabric} · ระบายอากาศดี ไม่อับชื้น ไม่ระคายเคืองผิว</p>
-    <div style="margin-bottom: 14px;">
-      <label>เลือกไซซ์:</label>
-      <div class="size-picker" id="modal-size-picker">
-        ${p.sizes.map((sz) => `<button type="button" class="size-chip ${sz === currentSize ? "selected" : ""}" data-msize="${sz}">${sz}</button>`).join("")}
-      </div>
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid #e2e8f0;">
-      <strong style="font-size: 1.3rem;">${formatBaht(p.price)}</strong>
-      <button type="button" class="btn-primary" id="modal-add-btn">+ เพิ่มลงตะกร้า</button>
-    </div>
-  `);
+  let chosenSize = selectedSizes[p.id] || p.sizes[1] || p.sizes[0];
 
-  document.getElementById("modal-close-btn").addEventListener("click", closeModal);
-  document.getElementById("modal-size-picker").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-msize]");
-    if (!b) return;
-    selectedSizes[p.id] = b.dataset.msize;
-    document.querySelectorAll("#modal-size-picker .size-chip").forEach((c) => {
-      c.classList.toggle("selected", c.dataset.msize === selectedSizes[p.id]);
+  const renderQuickViewContent = () => {
+    const curStock = getSizeStock(p, chosenSize);
+    const stockNoteText =
+      curStock <= 0
+        ? `ไซซ์ ${escapeHtml(chosenSize)}: สินค้าหมดชั่วคราว`
+        : curStock <= 2
+          ? `ไซซ์ ${escapeHtml(chosenSize)}: เหลือเพียง ${curStock} ชิ้น`
+          : `ไซซ์ ${escapeHtml(chosenSize)}: พร้อมจัดส่ง (${curStock} ชิ้น)`;
+
+    openModal(`
+      <div class="qv-shell">
+        <div class="qv-topbar">
+          <span class="cat-tag ${p.category}">${escapeHtml(p.label)}</span>
+          <button type="button" class="btn-outline-sm" id="modal-close-btn">ปิด</button>
+        </div>
+        <div class="qv-grid">
+          <div class="qv-media">
+            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" />
+          </div>
+          <div class="qv-body">
+            <h3 class="qv-title">${escapeHtml(p.name)}</h3>
+            <div class="qv-price">${formatBaht(p.price)}</div>
+            <p class="qv-desc">${escapeHtml(p.desc)}</p>
+            <div class="qv-fabric"><strong>เนื้อผ้าและวัสดุ:</strong> ${escapeHtml(p.fabric)} · อ่อนโยนต่อผิวเด็ก</div>
+            <div style="margin-bottom: 14px;">
+              <label>เลือกไซซ์:</label>
+              <div class="size-picker" id="modal-size-picker">
+                ${p.sizes
+                  .map((sz) => {
+                    const st = getSizeStock(p, sz);
+                    return `<button type="button" class="size-chip ${sz === chosenSize ? "selected" : ""} ${st <= 0 ? "out-of-stock" : ""}" data-msize="${escapeHtml(sz)}">${escapeHtml(sz)}${st <= 0 ? " (หมด)" : ""}</button>`;
+                  })
+                  .join("")}
+              </div>
+              <div id="qv-stock-status" style="margin-top: 6px; font-size: 0.78rem; color: ${curStock <= 0 ? "#991b1b" : "var(--muted)"};">${stockNoteText}</div>
+            </div>
+            <button type="button" class="btn-primary" id="modal-add-btn" style="width: 100%;" ${curStock <= 0 ? "disabled" : ""}>
+              ${curStock <= 0 ? "สินค้าหมดชั่วคราว" : "เพิ่มลงตะกร้า"}
+            </button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    document.getElementById("modal-close-btn")?.addEventListener("click", closeModal);
+    document.getElementById("modal-size-picker")?.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-msize]");
+      if (!b) return;
+      chosenSize = b.dataset.msize;
+      selectedSizes[p.id] = chosenSize;
+      renderQuickViewContent();
     });
-    renderProducts();
-  });
-  document.getElementById("modal-add-btn").addEventListener("click", () => {
-    addToCart(p.id, selectedSizes[p.id] || p.sizes[1]);
-    closeModal();
-  });
+    document.getElementById("modal-add-btn")?.addEventListener("click", () => {
+      addToCart(p.id, chosenSize);
+      closeModal();
+    });
+  };
+
+  renderQuickViewContent();
 }
 
 document.getElementById("open-size-guide-btn").addEventListener("click", () => {
   openModal(`
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-      <h3>📏 ตารางเทียบไซซ์มาตรฐาน Friday Label</h3>
-      <button type="button" class="btn-outline-sm" id="sg-close-btn">✕ ปิด</button>
+      <h3>ตารางเทียบไซซ์มาตรฐาน Friday Label</h3>
+      <button type="button" class="btn-outline-sm" id="sg-close-btn">ปิด</button>
     </div>
     <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 12px;">
       แนะนำเลือกเผื่อ 1 ไซซ์หากต้องการใส่หลวมสบายสำหรับน้องที่กำลังโตครับ
@@ -2683,31 +2671,31 @@ function openReceiptModal(order, cloudNote) {
     `ยอดสุทธิ: ${formatBaht(order.totalAmount)}`;
 
   openModal(`
-    <div style="text-align: center; margin-bottom: 12px;">
-      <img src="./assets/logo.png" alt="Friday Label" style="width: 56px; height: 56px; border-radius: 14px; margin-bottom: 6px;" />
-      <h3 style="color: var(--ink-strong);">✨ ยืนยันคำสั่งซื้อสำเร็จ (E-Receipt)</h3>
-      <p style="font-size: 0.84rem; color: #0f766e; font-weight: 700;">${cloudNote}</p>
+    <div style="text-align: center; margin-bottom: 14px;">
+      <img src="./assets/logo.png" alt="Friday Label" style="width: 54px; height: 54px; margin-bottom: 8px; border: 1px solid #EAE6E1;" />
+      <h3 style="color: var(--ink-strong);">ยืนยันคำสั่งซื้อสำเร็จ (E-Receipt)</h3>
+      <p style="font-size: 0.84rem; color: #4A6B5D; font-weight: 500;">${escapeHtml(cloudNote)}</p>
     </div>
 
-    <div style="background: #fdf7fa; border: 1px solid #fbcfe8; border-radius: 16px; padding: 14px; font-size: 0.86rem; margin-bottom: 12px; line-height: 1.55;">
-      <div><strong>Order ID:</strong> ${order.orderId}</div>
-      <div><strong>บัญชี Google:</strong> ${order.googleUserName || "-"} (${order.googleEmail || "-"})</div>
-      <div><strong>ผู้รับ / เบอร์โทร:</strong> ${order.customerName} (${order.contact})</div>
-      <div><strong>ที่อยู่จัดส่ง:</strong> ${fullAddr}</div>
-      ${order.mapLink ? `<div><strong>Google Map:</strong> <a href="${order.mapLink}" target="_blank" rel="noopener noreferrer" style="color: var(--blue-deep);">เปิดดูพิกัดที่ปักหมุด</a></div>` : ""}
-      <div><strong>ขนส่งที่เลือก:</strong> ${order.deliveryMethod}</div>
-      <div><strong>ชำระเงิน:</strong> ${order.paymentMethod}</div>
-      ${order.storeNote ? `<div><strong>หมายเหตุถึงร้าน:</strong> ${order.storeNote}</div>` : ""}
-      <hr style="border: none; border-top: 1px dashed #f9a8d4; margin: 10px 0;" />
-      <div><strong>รายการ:</strong> ${order.items}</div>
-      <div style="margin-top: 6px;">ราคาสินค้า: ${formatBaht(order.subtotal)} | ส่วนลด: -${formatBaht(order.discount)} | ค่าส่ง: ${order.shipping === 0 ? "ฟรี!" : formatBaht(order.shipping)}</div>
-      <div style="font-size: 1.08rem; font-weight: 800; color: var(--pink-deep); margin-top: 4px;">ยอดชำระสุทธิ: ${formatBaht(order.totalAmount)}</div>
-      ${order.slipDataUrl ? `<div style="margin-top:10px;text-align:center;"><img src="${order.slipDataUrl}" alt="สลิปที่แนบ" style="max-width:130px;max-height:150px;border-radius:10px;border:1px solid #cbd5e1;" /></div>` : ""}
+    <div style="background: #FAF8F6; border: 1px solid #EAE6E1; padding: 16px; font-size: 0.86rem; margin-bottom: 14px; line-height: 1.6;">
+      <div><strong>Order ID:</strong> ${escapeHtml(order.orderId)}</div>
+      <div><strong>บัญชี Google:</strong> ${escapeHtml(order.googleUserName || "-")} (${escapeHtml(order.googleEmail || "-")})</div>
+      <div><strong>ผู้รับ / เบอร์โทร:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.contact)})</div>
+      <div><strong>ที่อยู่จัดส่ง:</strong> ${escapeHtml(fullAddr)}</div>
+      ${order.mapLink ? `<div><strong>Google Map:</strong> <a href="${escapeHtml(order.mapLink)}" target="_blank" rel="noopener noreferrer" style="color: var(--blue-accent);">เปิดดูพิกัดที่ปักหมุด</a></div>` : ""}
+      <div><strong>ขนส่งที่เลือก:</strong> ${escapeHtml(order.deliveryMethod)}</div>
+      <div><strong>ชำระเงิน:</strong> ${escapeHtml(order.paymentMethod)}</div>
+      ${order.storeNote ? `<div><strong>หมายเหตุถึงร้าน:</strong> ${escapeHtml(order.storeNote)}</div>` : ""}
+      <hr style="border: none; border-top: 1px solid #EAE6E1; margin: 10px 0;" />
+      <div><strong>รายการ:</strong> ${escapeHtml(order.items)}</div>
+      <div style="margin-top: 6px;">ราคาสินค้า: ${formatBaht(order.subtotal)} | ส่วนลด: -${formatBaht(order.discount)} | ค่าส่ง: ${order.shipping === 0 ? "ฟรี" : formatBaht(order.shipping)}</div>
+      <div style="font-size: 1.06rem; font-weight: 600; color: var(--ink-strong); margin-top: 6px;">ยอดชำระสุทธิ: ${formatBaht(order.totalAmount)}</div>
+      ${order.slipDataUrl ? `<div style="margin-top:10px;text-align:center;"><img src="${escapeHtml(order.slipDataUrl)}" alt="สลิปที่แนบ" style="max-width:130px;max-height:150px;border:1px solid #EAE6E1;" /></div>` : ""}
     </div>
 
     <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
-      <button type="button" class="btn-sm" id="rc-copy-btn">📋 คัดลอกสรุปส่ง LINE OA</button>
-      <button type="button" class="btn-outline-sm" id="rc-print-btn">🖨️ พิมพ์ / บันทึก PDF</button>
+      <button type="button" class="btn-sm" id="rc-copy-btn">คัดลอกสรุปส่ง LINE OA</button>
+      <button type="button" class="btn-outline-sm" id="rc-print-btn">พิมพ์ / บันทึก PDF</button>
       <button type="button" class="btn-outline-sm" id="rc-close-btn">เสร็จสิ้น</button>
     </div>
   `);
@@ -2723,8 +2711,8 @@ function openCloudConfigModal() {
   const currentUrl = getWebhookUrl();
   openModal(`
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-      <h3>☁️ ตั้งค่าระบบรับออเดอร์ Google Sheets</h3>
-      <button type="button" class="btn-outline-sm" id="cc-close-btn">✕ ปิด</button>
+      <h3>ตั้งค่าระบบรับออเดอร์ Google Sheets</h3>
+      <button type="button" class="btn-outline-sm" id="cc-close-btn">ปิด</button>
     </div>
     <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 12px;">
       นำโค้ดจากไฟล์ <code>script.js</code> ในโฟลเดอร์โปรเจกต์ไป Deploy เป็น Google Apps Script Web App แล้ววาง URL ด้านล่าง ระบบจะบันทึกออเดอร์เข้า Google Sheets และแจ้งเตือนได้ทันที
@@ -2866,8 +2854,8 @@ function generateGroundedAnswer(rawQuery) {
   if (/^(สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|ทักทาย|hello|hi|hey)\b/i.test(lower)) {
     return {
       text:
-        "สวัสดีครับ! ยินดีต้อนรับสู่ช่องติดต่อสอบถามร้าน Friday Label (Kids' Fashion) 🎀🩵\n" +
-        "ผมเป็น AI ผู้ช่วยประจำร้านที่ตอบคำถามเฉพาะข้อมูลที่มีในเว็บไซต์นี้ครับ สอบถามเรื่องชุดเด็กผู้ชาย-เด็กผู้หญิง โลโก้ปักเย็บ วิดีโอโชว์สินค้าหน้าแรก ไซซ์ เนื้อผ้า ราคา โปรโมชัน หรือพิกัด Siam Paragon ได้เลยครับ",
+        "สวัสดีครับ ยินดีต้อนรับสู่ช่องติดต่อสอบถามร้าน Friday Label\n" +
+        "สอบถามข้อมูลชุดเด็กผู้ชาย-เด็กผู้หญิง โลโก้ประจำแบรนด์ ไซซ์ เนื้อผ้า ราคา โปรโมชัน หรือพิกัด Siam Paragon ได้เลยครับ",
       actions: [
         { label: "ดูสินค้าทั้งหมด", type: "scroll", target: "#store" },
         { label: "ดูวิดีโอหน้าแรก", type: "scroll", target: "#home" },
@@ -2882,17 +2870,17 @@ function generateGroundedAnswer(rawQuery) {
     const acc = products.filter((p) => p.kind === "accessory");
     return {
       text:
-        `🎩 คอลเลกชันงานแต่งสุดหรู & แอคเซสซอรี Friday Label:\n` +
+        `คอลเลกชันงานแต่งและแอคเซสซอรี Friday Label:\n` +
         `• ชุดงานแต่งเด็กชาย (3 ชุด): ฿2,180 – ฿2,490\n` +
         `• ชุดงานแต่งเด็กหญิง (3 ชุด): ฿2,290 – ฿2,480\n` +
-        `• ถุงเท้าหรูชาย / หญิง (2 รุ่น): คู่ละ ฿300\n` +
+        `• ถุงเท้าชาย / หญิง (2 รุ่น): คู่ละ ฿300\n` +
         `• แว่นตากันแดดสีดำ UV400 พร้อมกล่องหนัง: ฿750\n` +
-        `• หมวกแก๊ปปักตรา Friday Label 3 มิติ: ฿890\n` +
+        `• หมวกแก๊ปปักตรา Friday Label: ฿890\n` +
         wed.map((p) => `  - ${p.name}: ${formatBaht(p.price)}`).join("\n") + "\n" +
         acc.map((p) => `  - ${p.name}: ${formatBaht(p.price)}`).join("\n"),
       actions: [
-        { label: "🎩 ดูชุดงานแต่ง (6 ชุด)", type: "filter", filter: "wedding" },
-        { label: "🕶️ แว่นดำ·หมวก·ถุงเท้า", type: "filter", filter: "accessory" }
+        { label: "ดูชุดงานแต่ง (6 ชุด)", type: "filter", filter: "wedding" },
+        { label: "แว่นตา · หมวก · ถุงเท้า", type: "filter", filter: "accessory" }
       ]
     };
   }
@@ -2902,13 +2890,13 @@ function generateGroundedAnswer(rawQuery) {
     const boys = products.filter((p) => p.category === "boys");
     return {
       text:
-        `👦 คอลเลกชันเด็กผู้ชาย (Boys) ที่มีจำหน่ายบนเว็บไซต์ มี ${boys.length} รุ่นครับ:\n` +
+        `คอลเลกชันเด็กผู้ชาย (Boys) ที่มีจำหน่าย มี ${boys.length} รุ่นครับ:\n` +
         boys.map((p, i) => `${i + 1}. ${p.name} [${p.kindLabel}] — ${formatBaht(p.price)}`).join("\n") +
         "\nมีไซซ์ 2-3Y ถึง 10-11Y ครับ",
       actions: [
         { label: "ดูหมวด Boys", type: "filter", filter: "boys" },
-        { label: "+ ใส่สูทงานแต่ง Ivory (฿2,490)", type: "addCart", productId: 9 },
-        { label: "+ ใส่เชิ้ตตัวเดียว (฿1,190)", type: "addCart", productId: 7 }
+        { label: "เพิ่มสูทงานแต่ง Ivory (฿2,490)", type: "addCart", productId: 9 },
+        { label: "เพิ่มเชิ้ตตัวเดียว (฿1,190)", type: "addCart", productId: 7 }
       ]
     };
   }
@@ -2917,13 +2905,13 @@ function generateGroundedAnswer(rawQuery) {
     const girls = products.filter((p) => p.category === "girls");
     return {
       text:
-        `👧 คอลเลกชันเด็กผู้หญิง (Girls) ที่มีจำหน่ายบนเว็บไซต์ มี ${girls.length} รุ่นครับ:\n` +
+        `คอลเลกชันเด็กผู้หญิง (Girls) ที่มีจำหน่าย มี ${girls.length} รุ่นครับ:\n` +
         girls.map((p, i) => `${i + 1}. ${p.name} [${p.kindLabel}] — ${formatBaht(p.price)}`).join("\n") +
         "\nมีไซซ์ 2-3Y ถึง 10-11Y ครับ",
       actions: [
         { label: "ดูหมวด Girls", type: "filter", filter: "girls" },
-        { label: "+ ใส่เดรสงานแต่ง Satin (฿2,480)", type: "addCart", productId: 12 },
-        { label: "+ ใส่เสื้อชมพูตัวเดียว (฿1,090)", type: "addCart", productId: 8 }
+        { label: "เพิ่มเดรสงานแต่ง Satin (฿2,480)", type: "addCart", productId: 12 },
+        { label: "เพิ่มเสื้อชมพูตัวเดียว (฿1,090)", type: "addCart", productId: 8 }
       ]
     };
   }
@@ -2931,11 +2919,11 @@ function generateGroundedAnswer(rawQuery) {
   if (/สินค้า|มีอะไรขาย|กี่แบบ|ราคา|ชุดเด็ก|ตัวเดียว|ชุดเซต|เซต|collection|catalog|แนะนำ/i.test(lower)) {
     return {
       text:
-        `สินค้าทั้งหมดบนเว็บไซต์ Friday Label มี ${products.length} รุ่น (แฟชั่น 8 รุ่น + ชุดงานแต่งหรูชาย/หญิง 6 ชุด + ถุงเท้าชาย/หญิง ฿300 + แว่นตาดำ ฿750 + หมวกแก๊ป ฿890) ปักโลโก้แบรนด์ทุกชิ้นครับ`,
+        `สินค้าทั้งหมดของ Friday Label มี ${products.length} รุ่น (แฟชั่น 8 รุ่น + ชุดงานแต่งชาย/หญิง 6 ชุด + ถุงเท้าชาย/หญิง ฿300 + แว่นตาดำ ฿750 + หมวกแก๊ป ฿890) ปักตราประจำแบรนด์ทุกชิ้นครับ`,
       actions: [
-        { label: "ไปที่หน้าร้าน (18 รุ่น)", type: "scroll", target: "#store" },
-        { label: "🎩 ชุดงานแต่ง (6)", type: "filter", filter: "wedding" },
-        { label: "🕶️ แว่น·หมวก·ถุงเท้า", type: "filter", filter: "accessory" }
+        { label: "ไปที่หน้าร้าน", type: "scroll", target: "#store" },
+        { label: "ชุดงานแต่ง (6)", type: "filter", filter: "wedding" },
+        { label: "แว่นตา · หมวก · ถุงเท้า", type: "filter", filter: "accessory" }
       ]
     };
   }
@@ -2944,8 +2932,8 @@ function generateGroundedAnswer(rawQuery) {
   if (/ผ้า|เนื้อผ้า|ระบาย|นุ่ม|แพ้|ระคาย|ไซซ์|ขนาด|อายุ|ขวบ|ส่วนสูง|size|fabric|breathable/i.test(lower)) {
     return {
       text:
-        "☁️ จุดเด่นเนื้อผ้าและไซซ์ของ Friday Label ตามข้อมูลบนเว็บ:\n" +
-        "• เนื้อผ้า: นุ่มละมุน อ่อนโยนต่อผิวเด็ก ระบายอากาศดีเยี่ยม ไม่อับชื้น ไม่ระคายเคืองผิว สวมใส่คล่องตัวทั้งวัน\n" +
+        "จุดเด่นเนื้อผ้าและไซซ์ของ Friday Label:\n" +
+        "• เนื้อผ้า: นุ่มละมุน อ่อนโยนต่อผิวเด็ก ระบายอากาศดีเยี่ยม ไม่อับชื้น ไม่ระคายเคืองผิว\n" +
         "• ไซซ์ที่มีจำหน่าย: 2-3Y (90–100 ซม.), 4-5Y (101–115 ซม.), 6-7Y (116–125 ซม.), 8-9Y (126–135 ซม.), 10-11Y (136–145 ซม.)",
       actions: [
         { label: "เปิดตารางเทียบไซซ์", type: "sizeGuide" },
@@ -2954,15 +2942,15 @@ function generateGroundedAnswer(rawQuery) {
     };
   }
 
-  // 5. Location & Opening Hours (Image 1)
+  // 5. Location & Opening Hours
   if (/ที่อยู่|ร้านอยู่|พิกัด|สาขา|สยาม|พารากอน|แผนที่|เปิด|กี่โมง|location|paragon|map|hour|floor|ชั้น/i.test(lower)) {
     return {
       text:
-        "📍 ที่ตั้งร้าน Friday Label:\n" +
+        "ที่ตั้งร้าน Friday Label:\n" +
         "Friday Label (Kids' Planet Zone, 3rd Floor)\n" +
         "Siam Paragon, 991/1 Rama 1 Road, Pathumwan, Bangkok 10330, Thailand\n" +
-        "🕒 เวลาเปิดบริการ: ทุกวัน 10:00 – 22:00 น.\n" +
-        "ลูกค้าสามารถมาลองเนื้อผ้าจริงหรือนัดรับสินค้าที่สาขาได้ฟรีค่าจัดส่งครับ",
+        "เวลาเปิดบริการ: ทุกวัน 10:00 – 22:00 น.\n" +
+        "ลูกค้าสามารถมาลองเนื้อผ้าจริงหรือนัดรับสินค้าที่สาขาได้ครับ",
       actions: [{ label: "ดูแผนที่ Google Maps", type: "scroll", target: "#location" }]
     };
   }
@@ -2971,7 +2959,7 @@ function generateGroundedAnswer(rawQuery) {
   if (/สั่ง|ซื้อ|ค่าส่ง|ส่งฟรี|โค้ด|ส่วนลด|จ่าย|ชำระ|โอน|สลิป|qr|kerry|flash|login|google|ล็อกอิน|เข้าสู่ระบบ|โปร/i.test(lower)) {
     return {
       text:
-        "💳 ข้อมูลการสั่งซื้อและชำระเงินบนเว็บไซต์:\n" +
+        "ข้อมูลการสั่งซื้อและชำระเงินบนเว็บไซต์:\n" +
         "• ระบบสมาชิก: ต้องเข้าสู่ระบบผ่านบัญชี Google ก่อนทำการสั่งซื้อที่หน้า 'ข้อมูลและรายการสั่งซื้อ'\n" +
         "• ขนส่งให้เลือก 2 แบบ: Kerry Express (1–3 วัน) และ Flash Express (1–2 วัน) ค่าส่ง ฿35 (ส่งฟรีเมื่อซื้อครบ ฿3,000)\n" +
         "• โค้ดส่วนลด: ใส่ FRIDAY10 ลด 10% หรือ PARAGON ส่งฟรี\n" +
@@ -2984,17 +2972,17 @@ function generateGroundedAnswer(rawQuery) {
   if (/ตะกร้า|ยอดรวม|cart/i.test(lower)) {
     if (cart.length === 0) {
       return {
-        text: "ตอนนี้ยังไม่มีสินค้าในตะกร้าครับ สามารถเลือกสินค้าหมวด Boys & Girls แล้วกด '+ หยิบใส่ตะกร้า' ได้เลยครับ",
+        text: "ตอนนี้ยังไม่มีสินค้าในตะกร้าครับ สามารถเลือกสินค้าที่หน้าคอลเลกชันแล้วกด 'เพิ่มลงตะกร้า' ได้เลยครับ",
         actions: [{ label: "ไปเลือกสินค้า", type: "scroll", target: "#store" }]
       };
     }
     const { total } = calculateTotals();
     const lines = cart.map((c) => {
-      const p = products.find((x) => x.id === c.id);
-      return `• ${p.name} (ไซซ์ ${c.size}) x${c.qty}`;
+      const p = products.find((x) => String(x.id) === String(c.id));
+      return `• ${p ? p.name : c.id} (ไซซ์ ${c.size}) x${c.qty}`;
     });
     return {
-      text: `🛍️ สินค้าในตะกร้าของคุณตอนนี้:\n${lines.join("\n")}\nยอดสุทธิปัจจุบัน: ${formatBaht(total)}`,
+      text: `สินค้าในตะกร้าของคุณตอนนี้:\n${lines.join("\n")}\nยอดสุทธิปัจจุบัน: ${formatBaht(total)}`,
       actions: [{ label: "ไปหน้าชำระเงิน", type: "scroll", target: "#checkout" }]
     };
   }
@@ -3003,7 +2991,7 @@ function generateGroundedAnswer(rawQuery) {
   if (/dashboard|แดชบอร์ด|ยอดขาย|ผู้เข้าชม|admin|รหัสผ่าน/i.test(lower)) {
     return {
       text:
-        "🔒 หน้า Dashboard สำหรับวัดผลยอดขาย ออเดอร์จริง สลิปโอนเงิน และสถิติผู้เข้าชมบน Firebase Cloud เป็นพื้นที่เฉพาะบัญชีเจ้าของร้าน (Admin) เท่านั้นครับ",
+        "หน้า Dashboard สำหรับวัดผลยอดขาย ออเดอร์จริง สลิปโอนเงิน และสถิติผู้เข้าชมบน Firebase Cloud เป็นพื้นที่เฉพาะบัญชีเจ้าของร้าน (Admin) เท่านั้นครับ",
       actions: isAdminAuthenticated() ? [{ label: "ไปหน้า Dashboard", type: "scroll", target: "#dashboard" }] : []
     };
   }
@@ -3012,23 +3000,23 @@ function generateGroundedAnswer(rawQuery) {
   if (/วิดีโอ|ตัวอย่าง|นายแบบ|นางแบบ|ผมทอง|ใส่แว่น|โลโก้|logo|video|lookbook|แฟชั่น|โพส/i.test(lower)) {
     return {
       text:
-        "🎬 ข้อมูลวิดีโอโชว์สินค้าและโลโก้แบรนด์บนเว็บไซต์:\n" +
+        "ข้อมูลวิดีโอโชว์สินค้าและโลโก้แบรนด์:\n" +
         "• วิดีโอโชว์สินค้าหน้าแรก: แสดงคลิปวิดีโอจริงความละเอียด HD (16:9) ของน้องๆ สวมใส่ชุด Friday Label ที่ด้านบนของหน้าแรก\n" +
-        "• โลโก้ร้าน: เสื้อผ้าทั้ง 8 รุ่นบนเว็บไซต์มีการปักเย็บ/พิมพ์โลโก้แบรนด์ Friday Label ประจำร้านชัดเจนครับ",
+        "• โลโก้ร้าน: เสื้อผ้าและแอคเซสซอรีบนเว็บไซต์มีการปักเย็บ/พิมพ์โลโก้แบรนด์ Friday Label ชัดเจนครับ",
       actions: [
         { label: "ดูวิดีโอหน้าแรก", type: "scroll", target: "#home" },
-        { label: "ดูสินค้าปักโลโก้ทั้งหมด", type: "scroll", target: "#store" }
+        { label: "ดูสินค้าทั้งหมด", type: "scroll", target: "#store" }
       ]
     };
   }
 
-  // 9. Strict Grounding Guardrail for Anything Not On Website
+  // 9. Strict Grounding Guardrail
   const isEnglish = /^[a-z0-9\s?.,!'"]+$/i.test(q);
   if (isEnglish) {
     return {
       text:
-        "Sorry, I can only answer questions based on information available on the Friday Label website. I don't have that specific information.\n" +
-        "You can ask me about our Boys & Girls clothing collection, prices (single items ฿1,090–฿1,390, sets ฿1,690–฿2,390), sizes (2-3Y to 10-11Y), fabric details, promo codes (FRIDAY10 / PARAGON), or Siam Paragon location!",
+        "Sorry, I can only answer questions based on information available on the Friday Label website.\n" +
+        "You can ask about our Boys & Girls collection, prices, sizes (2-3Y to 10-11Y), fabric details, promo codes (FRIDAY10 / PARAGON), or our Siam Paragon boutique.",
       actions: [
         { label: "View Collection", type: "scroll", target: "#store" },
         { label: "Siam Paragon Map", type: "scroll", target: "#location" }
@@ -3038,9 +3026,9 @@ function generateGroundedAnswer(rawQuery) {
 
   return {
     text:
-      "ขออภัยครับ ข้อมูลส่วนนี้ไม่ได้ระบุไว้บนเว็บไซต์ของ Friday Label ผมจึงไม่สามารถให้ข้อมูลนอกเหนือจากหน้าเว็บได้ครับ 🙏\n\n" +
-      "คุณสามารถถามผมเกี่ยวกับข้อมูลที่มีบนเว็บไซต์ได้ เช่น:\n" +
-      "• สินค้าเด็กผู้ชาย-เด็กผู้หญิง (ตัวเดียว ฿1,090–฿1,390 / ชุดเซต ฿1,690–฿2,390)\n" +
+      "ขออภัยครับ ข้อมูลส่วนนี้ไม่ได้ระบุไว้บนเว็บไซต์ของ Friday Label\n\n" +
+      "คุณสามารถสอบถามข้อมูลที่มีบนเว็บไซต์ได้ เช่น:\n" +
+      "• สินค้าเด็กผู้ชาย-เด็กผู้หญิง และชุดงานแต่ง\n" +
       "• ไซซ์ (2-3Y ถึง 10-11Y) และเนื้อผ้า\n" +
       "• โค้ดส่วนลด (FRIDAY10 / PARAGON) ค่าจัดส่ง และวิธีสั่งซื้อ\n" +
       "• พิกัด Siam Paragon ชั้น 3 โซน Kids' Planet ครับ",
@@ -3103,10 +3091,10 @@ syncAdminGateUI();
 
 appendChatMessage(
   "bot",
-  "สวัสดีครับ! ยินดีต้อนรับสู่ช่องติดต่อสอบถามร้าน Friday Label ✨\nผมใช้ AI ตอบคำถามลูกค้าอัตโนมัติจากข้อมูลที่มีในเว็บไซต์นี้เท่านั้น สอบถามสินค้า Boys & Girls ไซซ์ เนื้อผ้า พิกัด Siam Paragon หรือการสั่งซื้อได้เลยครับ",
+  "สวัสดีครับ ยินดีต้อนรับสู่ช่องติดต่อสอบถามร้าน Friday Label\nสอบถามสินค้า Boys & Girls ไซซ์ เนื้อผ้า พิกัด Siam Paragon หรือการสั่งซื้อได้เลยครับ",
   [
-    { label: "👦 ชุดเด็กผู้ชาย", type: "filter", filter: "boys" },
-    { label: "👧 ชุดเด็กผู้หญิง", type: "filter", filter: "girls" },
-    { label: "📍 พิกัด Siam Paragon", type: "scroll", target: "#location" }
+    { label: "ชุดเด็กผู้ชาย", type: "filter", filter: "boys" },
+    { label: "ชุดเด็กผู้หญิง", type: "filter", filter: "girls" },
+    { label: "พิกัด Siam Paragon", type: "scroll", target: "#location" }
   ]
 );
