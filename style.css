@@ -1240,9 +1240,238 @@ nav a.active {
 
 .checkout-grid {
   display: grid;
-  grid-template-columns: 1fr 1.08fr 0.92fr;
+  grid-template-columns: 0.92fr 1.08fr;
   gap: 24px;
   align-items: start;
+}
+
+.checkout-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.checkout-tab-badge {
+  background: var(--bg-ivory);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.dash-tab-btn.active .checkout-tab-badge {
+  background: #ffffff;
+  color: var(--slate-blue);
+  border-color: #ffffff;
+}
+
+.checkout-member-bar {
+  background: var(--bg-ivory);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--dusty-rose);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.checkout-member-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.checkout-member-bar strong {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.checkout-success-banner {
+  background: #f2f6f3;
+  border: 1px solid #a9c7b3;
+  border-left: 3px solid #2c5e3f;
+  color: #2c5e3f;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  font-size: 0.88rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.loyalty-card {
+  background: var(--bg-ivory);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--dusty-rose);
+}
+
+.loyalty-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.loyalty-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  background: var(--slate-blue);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  border-radius: var(--radius-none);
+}
+
+.loyalty-progress-track {
+  width: 100%;
+  height: 10px;
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-none);
+  overflow: hidden;
+  margin: 10px 0 8px;
+}
+
+.loyalty-progress-fill {
+  height: 100%;
+  background: var(--slate-blue);
+  border-radius: var(--radius-none);
+  transition: width 0.35s ease;
+}
+
+.loyalty-milestones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.loyalty-milestone {
+  padding: 9px 10px;
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.loyalty-milestone.reached {
+  border-color: var(--slate-blue);
+  background: var(--slate-blue-soft);
+  color: var(--ink);
+}
+
+.loyalty-milestone strong {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.cust-order-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* Luxury E-Receipt Modal & Print Layout */
+#receipt-print-root {
+  display: none;
+}
+
+.e-receipt-sheet {
+  background: var(--bg-white);
+  border: 1px solid var(--border-strong);
+  padding: 24px;
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.e-receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ink);
+  margin-bottom: 14px;
+}
+
+.e-receipt-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  background: var(--bg-ivory);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+}
+
+.e-receipt-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+}
+
+.e-receipt-table th,
+.e-receipt-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 6px;
+  text-align: left;
+}
+
+.e-receipt-table th {
+  background: var(--bg-ivory);
+  border-top: 1px solid var(--border);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.e-receipt-table th:last-child,
+.e-receipt-table td:last-child {
+  text-align: right;
+}
+
+.e-receipt-totals {
+  margin-left: auto;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.84rem;
+}
+
+.e-receipt-totals .e-rec-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.e-receipt-totals .e-rec-net {
+  border-top: 1px solid var(--ink);
+  padding-top: 6px;
+  margin-top: 4px;
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--ink);
 }
 
 .panel {
@@ -1961,13 +2190,27 @@ textarea:focus {
 
 footer {
   text-align: center;
-  padding: 44px 24px 68px;
+  padding: 48px 24px 68px;
   background: var(--bg-ivory);
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 0.84rem;
   font-weight: 300;
   letter-spacing: 0.04em;
+}
+
+.footer-boutique-grid {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 28px;
+  align-items: center;
+  text-align: left;
+}
+
+.footer-boutique-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 /* Mobile App Bottom Bar (hidden on Desktop > 860px) */
@@ -2354,6 +2597,21 @@ footer {
     min-height: 136mm !important;
     box-shadow: none !important;
     margin: 0 !important;
+  }
+  body.printing-receipt > *:not(#receipt-print-root) {
+    display: none !important;
+  }
+  body.printing-receipt {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 12mm !important;
+  }
+  body.printing-receipt #receipt-print-root {
+    display: block !important;
+    width: 100% !important;
+  }
+  body.printing-receipt .e-receipt-sheet {
+    border: 1px solid #1c1c1e !important;
   }
 }
 
@@ -2880,6 +3138,11 @@ footer {
   .checkout-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+  .footer-boutique-grid,
+  .loyalty-milestones,
+  .e-receipt-meta-grid {
+    grid-template-columns: 1fr;
   }
   .address-grid-2 {
     grid-template-columns: 1fr;

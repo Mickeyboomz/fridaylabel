@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261221-8" />
+  <link rel="stylesheet" href="./style.css?v=20261221-9" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
   <div class="promo-ribbon">
-    คอลเลกชันใหม่ Boys &amp; Girls · Siam Paragon ชั้น 3 โซน Kids' Planet · โค้ด <code>FRIDAY10</code> ลด 10% · <code>PARAGON</code> ส่งฟรีทุกออเดอร์
+    คอลเลกชัน Boys &amp; Girls · Siam Paragon ชั้น 3 โซน Kids' Planet · สมาชิกสะสมยอดซื้อรับส่วนลดสูงสุด 25% · ส่งฟรีเมื่อครบ ฿3,000
   </div>
 
   <!-- Sticky Architectural Header -->
@@ -150,7 +150,7 @@
           <div>
             <span class="section-kicker">CHECKOUT &amp; ORDERS</span>
             <h3>ข้อมูลและรายการสั่งซื้อ</h3>
-            <p>ชำระเงิน PromptPay QR แนบสลิป ออกใบเสร็จ E-Receipt และพิกัด Siam Paragon</p>
+            <p>ชำระเงิน PromptPay QR แนบสลิป สะสมยอดสมาชิกรับส่วนลดสูงสุด 25% และใบเสร็จ E-Receipt</p>
           </div>
           <span class="portal-card-cta">ไปหน้าข้อมูลและรายการสั่งซื้อ →</span>
         </button>
@@ -167,15 +167,15 @@
     </div>
 
     <!-- =========================================================
-         PAGE 2: REAL CHECKOUT, ORDER TRACKER & SIAM PARAGON MAP
+         PAGE 2: CHECKOUT & ORDER HISTORY (2 SUB-TABS)
          ========================================================= -->
     <div class="page-view" data-page="checkout">
     <section id="checkout" class="section">
       <div class="section-header">
         <div>
-          <span class="section-kicker">Real Order · Google Account · QR &amp; Slip</span>
-          <h2 class="section-title">ตะกร้าสินค้า &amp; ระบบสั่งซื้อจริง (Login Google ก่อนสั่งซื้อ)</h2>
-          <p class="section-subtitle">ตรวจสอบสินค้า ใส่โค้ดส่วนลด เลือกขนส่ง Kerry / Flash สแกน QR โอนเงินและแนบสลิปเพื่อยืนยันคำสั่งซื้อ</p>
+          <span class="section-kicker">Real Order · Google Account · Member Rewards</span>
+          <h2 class="section-title">ข้อมูลและรายการสั่งซื้อ</h2>
+          <p class="section-subtitle">รับส่วนลดสมาชิกสะสมอัตโนมัติ (5% / 10% / 25%) ชำระผ่าน QR และตรวจสอบประวัติการจัดส่งพร้อมใบเสร็จ</p>
         </div>
       </div>
 
@@ -184,7 +184,7 @@
         <span class="section-kicker">Member Checkout Required</span>
         <h3 style="font-size: 1.35rem; color: var(--ink-strong); margin: 6px 0 8px;">กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อนทำการสั่งซื้อ</h3>
         <p style="font-size: 0.9rem; color: var(--muted); margin-bottom: 18px;">
-          เพื่อบันทึกข้อมูลออเดอร์ ใบเสร็จ E-Receipt ที่อยู่จัดส่ง และตรวจสอบสลิปการโอนเงินอย่างปลอดภัย เหมือนระบบร้านค้าออนไลน์
+          เพื่อบันทึกข้อมูลออเดอร์ คำนวณส่วนลดสมาชิกสะสม ออกใบเสร็จ E-Receipt และตรวจสอบเลขพัสดุอย่างปลอดภัย
         </p>
         <button type="button" class="btn-google-nav" id="checkout-google-login-btn" style="padding: 12px 22px; font-size: 0.96rem;">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
@@ -195,208 +195,193 @@
       <!-- Signed-in Account Banner -->
       <div id="checkout-user-banner" class="checkout-user-banner" style="display: none;"></div>
 
-      <div class="checkout-grid" id="checkout-authenticated-grid">
-        <!-- Panel 1: Cart, Order Summary & Promo Code -->
-        <div class="glass-card panel">
-          <h3 style="margin-bottom: 12px;">สรุปรายการสินค้าทั้งหมด</h3>
-          <div id="cart-items" class="cart-items"></div>
-
-          <div class="promo-row">
-            <input type="text" id="promo-input" placeholder="กรอกโค้ดส่วนลด (เช่น FRIDAY10)" />
-            <button type="button" class="btn-sm" id="apply-promo-btn">ใช้โค้ด</button>
-          </div>
-          <p id="promo-msg" style="font-size: 0.8rem; color: var(--muted); margin-bottom: 10px;"></p>
-
-          <div class="summary-lines">
-            <div class="summary-line">
-              <span>ราคาสินค้ารวม</span>
-              <span id="summary-subtotal">฿0</span>
-            </div>
-            <div class="summary-line">
-              <span>ส่วนลดโปรโมชัน</span>
-              <span id="summary-discount" style="color: var(--pink-deep);">-฿0</span>
-            </div>
-            <div class="summary-line">
-              <span id="summary-shipping-label">ค่าจัดส่ง (ฟรีเมื่อครบ ฿3,000)</span>
-              <span id="summary-shipping">฿35</span>
-            </div>
-            <div class="summary-total">
-              <span>ยอดชำระสุทธิ</span>
-              <span id="cart-total-price">฿0</span>
-            </div>
-          </div>
+      <!-- Sub-tabs Navigation (Visible when signed in) -->
+      <div id="checkout-authenticated-shell" style="display: none;">
+        <div class="checkout-subtabs" role="tablist" aria-label="เมนูย่อยหน้าข้อมูลและรายการสั่งซื้อ">
+          <button type="button" class="dash-tab-btn active" id="checkout-tab-btn-order" data-checkout-tab="order">สั่งซื้อ &amp; ชำระเงิน</button>
+          <button type="button" class="dash-tab-btn" id="checkout-tab-btn-history" data-checkout-tab="history">
+            ประวัติการสั่งซื้อ &amp; ใบเสร็จ
+            <span id="checkout-history-count-badge" class="checkout-tab-badge" style="display: none;">0</span>
+          </button>
         </div>
 
-        <!-- Panel 2: Shipping Address, Map Pin, Courier, QR Payment & Slip Upload -->
-        <div class="glass-card panel">
-          <h3 style="margin-bottom: 12px;">กรอกข้อมูลจัดส่ง &amp; ชำระเงิน</h3>
-          <form id="order-form">
-            <div class="address-grid-2">
-              <div class="form-group">
-                <label for="customer-name">1. ชื่อผู้รับ *</label>
-                <input id="customer-name" type="text" placeholder="เช่น คุณพิมพ์ชนก วงศ์สุข" required />
-              </div>
-              <div class="form-group">
-                <label for="customer-phone">2. เบอร์โทร *</label>
-                <input id="customer-phone" type="tel" placeholder="เช่น 08x-xxx-xxxx" required />
-              </div>
-            </div>
+        <!-- SUB-TAB 1: ORDER & PAYMENT (Balanced 2 Columns) -->
+        <div id="checkout-tab-order">
+          <div class="checkout-grid" id="checkout-authenticated-grid">
+            <!-- Left Column: Cart Summary + Member Cumulative Discount + Net Total -->
+            <div class="glass-card panel">
+              <h3 style="margin-bottom: 12px;">สรุปรายการสินค้าทั้งหมด</h3>
+              <div id="cart-items" class="cart-items"></div>
 
-            <div class="form-group">
-              <label for="addr-house">3. ที่อยู่บ้านเลขที่ / หมู่บ้าน / ซอย / ถนน *</label>
-              <input id="addr-house" type="text" placeholder="เช่น 99/12 หมู่บ้านสุขใจ ซอยลาดพร้าว 71" required />
-            </div>
+              <div id="checkout-member-tier-bar" class="checkout-member-bar">
+                <span class="checkout-member-label">สถานะสมาชิกสะสม</span>
+                <strong id="checkout-member-tier-text">สะสมครบ ฿3,000 รับส่วนลด 5% · ฿5,000 ลด 10% · ฿10,000 ลด 25%</strong>
+              </div>
 
-            <div class="address-grid-2">
-              <div class="form-group">
-                <label for="addr-subdistrict">4. แขวง/ตำบล *</label>
-                <input id="addr-subdistrict" type="text" placeholder="เช่น สะพานสอง" required />
-              </div>
-              <div class="form-group">
-                <label for="addr-district">5. เขต/อำเภอ *</label>
-                <input id="addr-district" type="text" placeholder="เช่น วังทองหลาง" required />
-              </div>
-              <div class="form-group">
-                <label for="addr-province">6. จังหวัด *</label>
-                <input id="addr-province" type="text" placeholder="เช่น กรุงเทพมหานคร" required />
-              </div>
-              <div class="form-group">
-                <label for="addr-zipcode">7. รหัสไปรษณีย์ *</label>
-                <input id="addr-zipcode" type="text" maxlength="5" placeholder="เช่น 10310" required />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="addr-map-link">8. ใส่โลเคชั่นผ่าน Google Map *</label>
-              <div class="map-row">
-                <input id="addr-map-link" type="text" placeholder="วางลิงก์ Google Maps (เช่น maps.app.goo.gl) หรือกดปุ่มดึงพิกัด" required />
-                <button type="button" class="btn-map-helper" id="get-gps-btn">ดึงพิกัดปัจจุบัน</button>
-                <a class="btn-map-helper" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">เปิด Maps</a>
-                <a class="btn-map-helper btn-map-preview" id="preview-map-pin-btn" href="#" target="_blank" rel="noopener noreferrer" style="display: none; text-decoration: none;">ดูหมุดที่ปัก</a>
-              </div>
-              <small id="map-pin-hint" style="display: none; margin-top: 5px; font-size: 0.76rem; color: #0f766e;"></small>
-            </div>
-
-            <div class="form-group">
-              <label>9. เลือกวิธีจัดส่ง (ติ๊กเลือกขนส่งที่ต้องการ) *</label>
-              <div class="shipping-radio-grid" id="shipping-carrier-group">
-                <label class="shipping-option selected" id="ship-opt-kerry">
-                  <input type="radio" name="shipping-carrier" value="Kerry Express" checked />
-                  <div class="shipping-meta">
-                    <strong>ส่ง Kerry Express</strong>
-                    <small>ส่งภายใน 1–3 วัน · ค่าส่ง ฿35 · ส่งฟรีเมื่อซื้อครบ ฿3,000</small>
-                  </div>
-                  <span class="shipping-fee-tag" id="badge-kerry-fee">฿35</span>
-                </label>
-                <label class="shipping-option" id="ship-opt-flash">
-                  <input type="radio" name="shipping-carrier" value="Flash Express" />
-                  <div class="shipping-meta">
-                    <strong>ส่ง Flash Express</strong>
-                    <small>ส่งภายใน 1–2 วัน · ค่าส่ง ฿35 · ส่งฟรีเมื่อซื้อครบ ฿3,000</small>
-                  </div>
-                  <span class="shipping-fee-tag" id="badge-flash-fee">฿35</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- 5. Payment QR Code from ./assets/QR.jpg -->
-            <div id="promptpay-preview" class="qr-payment-card">
-              <div style="font-weight: 500; font-size: 0.88rem; color: var(--blue-deep);">
-                สแกน QR Code เพื่อชำระเงิน (Friday Label PromptPay)
-              </div>
-              <div class="qr-stage">
-                <div id="qr-code-wrap" class="qr-code-wrap is-locked">
-                  <img src="./assets/QR.jpg" alt="QR Code ชำระเงิน Friday Label" class="qr-img" />
+              <div class="summary-lines">
+                <div class="summary-line">
+                  <span>ราคาสินค้ารวม</span>
+                  <span id="summary-subtotal">฿0</span>
                 </div>
-                <div id="qr-empty-overlay" class="qr-empty-overlay">
-                  <span>กรุณาเลือกสินค้าลงตะกร้าเพื่อแสดง QR Code ชำระเงิน</span>
+                <div class="summary-line">
+                  <span id="summary-discount-label">ส่วนลดสมาชิกสะสม (0%)</span>
+                  <span id="summary-discount" style="color: var(--dusty-rose-text);">-฿0</span>
                 </div>
-              </div>
-              <div style="font-size: 0.84rem; color: var(--muted);">
-                ยอดโอนสุทธิ: <strong id="qr-amount-text" style="color: var(--ink-strong); font-size: 1rem;">฿0</strong>
-              </div>
-            </div>
-
-            <!-- 9. Attach Payment Slip -->
-            <div class="form-group">
-              <label for="payment-slip-input">แนบสลิปโอนเงินจริง (เพื่อยืนยันยอดชำระและจัดส่งสินค้า) *</label>
-              <div class="slip-dropzone">
-                <input type="file" id="payment-slip-input" accept="image/*" required />
-                <div id="slip-preview-box" class="slip-preview-box" style="display: none;">
-                  <img id="slip-preview-img" class="slip-preview-img" alt="ตัวอย่างสลิปที่แนบ" />
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <span id="slip-file-name" style="font-size: 0.78rem; color: #0f766e; font-weight: 600;"></span>
-                    <button type="button" class="btn-outline-sm" id="slip-clear-btn" style="padding: 4px 10px;">ลบรูปสลิป</button>
-                  </div>
+                <div class="summary-line">
+                  <span id="summary-shipping-label">ค่าจัดส่ง (ฟรีเมื่อครบ ฿3,000)</span>
+                  <span id="summary-shipping">฿35</span>
+                </div>
+                <div class="summary-total">
+                  <span>ยอดชำระสุทธิ</span>
+                  <span id="cart-total-price">฿0</span>
                 </div>
               </div>
             </div>
 
-            <!-- 6. Optional Store Note -->
-            <div class="form-group">
-              <label for="store-note">หมายเหตุถึงร้าน (ไม่ใส่ก็ได้)</label>
-              <textarea id="store-note" rows="2" placeholder="เช่น ฝากห่อของขวัญ หรือระบุช่วงเวลารับพัสดุ (ไม่บังคับ)"></textarea>
-            </div>
+            <!-- Right Column: Shipping Address, Courier, QR Payment & Slip Upload -->
+            <div class="glass-card panel">
+              <h3 style="margin-bottom: 12px;">กรอกข้อมูลจัดส่ง &amp; ชำระเงิน</h3>
+              <form id="order-form">
+                <div class="address-grid-2">
+                  <div class="form-group">
+                    <label for="customer-name">1. ชื่อผู้รับ *</label>
+                    <input id="customer-name" type="text" placeholder="เช่น คุณพิมพ์ชนก วงศ์สุข" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="customer-phone">2. เบอร์โทร *</label>
+                    <input id="customer-phone" type="tel" placeholder="เช่น 08x-xxx-xxxx" required />
+                  </div>
+                </div>
 
-            <!-- 10. Confirm Order Button -->
-            <button type="submit" class="btn-primary" id="confirm-order-btn" style="width: 100%; font-size: 0.96rem; padding: 13px 18px;">
-              ยืนยันคำสั่งซื้อสินค้า
-            </button>
-          </form>
+                <div class="form-group">
+                  <label for="addr-house">3. ที่อยู่บ้านเลขที่ / หมู่บ้าน / ซอย / ถนน *</label>
+                  <input id="addr-house" type="text" placeholder="เช่น 99/12 หมู่บ้านสุขใจ ซอยลาดพร้าว 71" required />
+                </div>
 
-          <!-- Order Lookup -->
-          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-hairline);">
-            <label for="track-order-input">ตรวจสอบสถานะออเดอร์ (กรอก Order ID เช่น FL-...)</label>
-            <div class="promo-row" style="margin-bottom: 6px;">
-              <input type="text" id="track-order-input" placeholder="กรอกรหัสออเดอร์ หรือ เบอร์โทร" />
-              <button type="button" class="btn-outline-sm" id="track-order-btn">ค้นหา</button>
+                <div class="address-grid-2">
+                  <div class="form-group">
+                    <label for="addr-subdistrict">4. แขวง/ตำบล *</label>
+                    <input id="addr-subdistrict" type="text" placeholder="เช่น สะพานสอง" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="addr-district">5. เขต/อำเภอ *</label>
+                    <input id="addr-district" type="text" placeholder="เช่น วังทองหลาง" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="addr-province">6. จังหวัด *</label>
+                    <input id="addr-province" type="text" placeholder="เช่น กรุงเทพมหานคร" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="addr-zipcode">7. รหัสไปรษณีย์ *</label>
+                    <input id="addr-zipcode" type="text" maxlength="5" placeholder="เช่น 10310" required />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="addr-map-link">8. ใส่โลเคชั่นผ่าน Google Map *</label>
+                  <div class="map-row">
+                    <input id="addr-map-link" type="text" placeholder="วางลิงก์ Google Maps (เช่น maps.app.goo.gl) หรือกดปุ่มดึงพิกัด" required />
+                    <button type="button" class="btn-map-helper" id="get-gps-btn">ดึงพิกัดปัจจุบัน</button>
+                    <a class="btn-map-helper" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">เปิด Maps</a>
+                    <a class="btn-map-helper btn-map-preview" id="preview-map-pin-btn" href="#" target="_blank" rel="noopener noreferrer" style="display: none; text-decoration: none;">ดูหมุดที่ปัก</a>
+                  </div>
+                  <small id="map-pin-hint" style="display: none; margin-top: 5px; font-size: 0.76rem; color: #0f766e;"></small>
+                </div>
+
+                <div class="form-group">
+                  <label>9. เลือกวิธีจัดส่ง (ติ๊กเลือกขนส่งที่ต้องการ) *</label>
+                  <div class="shipping-radio-grid" id="shipping-carrier-group">
+                    <label class="shipping-option selected" id="ship-opt-kerry">
+                      <input type="radio" name="shipping-carrier" value="Kerry Express" checked />
+                      <div class="shipping-meta">
+                        <strong>ส่ง Kerry Express</strong>
+                        <small>ส่งภายใน 1–3 วัน · ค่าส่ง ฿35 · ส่งฟรีเมื่อซื้อครบ ฿3,000</small>
+                      </div>
+                      <span class="shipping-fee-tag" id="badge-kerry-fee">฿35</span>
+                    </label>
+                    <label class="shipping-option" id="ship-opt-flash">
+                      <input type="radio" name="shipping-carrier" value="Flash Express" />
+                      <div class="shipping-meta">
+                        <strong>ส่ง Flash Express</strong>
+                        <small>ส่งภายใน 1–2 วัน · ค่าส่ง ฿35 · ส่งฟรีเมื่อซื้อครบ ฿3,000</small>
+                      </div>
+                      <span class="shipping-fee-tag" id="badge-flash-fee">฿35</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div id="promptpay-preview" class="qr-payment-card">
+                  <div style="font-weight: 500; font-size: 0.88rem; color: var(--blue-deep);">
+                    สแกน QR Code เพื่อชำระเงิน (Friday Label PromptPay)
+                  </div>
+                  <div class="qr-stage">
+                    <div id="qr-code-wrap" class="qr-code-wrap is-locked">
+                      <img src="./assets/QR.jpg" alt="QR Code ชำระเงิน Friday Label" class="qr-img" />
+                    </div>
+                    <div id="qr-empty-overlay" class="qr-empty-overlay">
+                      <span>กรุณาเลือกสินค้าลงตะกร้าเพื่อแสดง QR Code ชำระเงิน</span>
+                    </div>
+                  </div>
+                  <div style="font-size: 0.84rem; color: var(--muted);">
+                    ยอดโอนสุทธิ: <strong id="qr-amount-text" style="color: var(--ink-strong); font-size: 1rem;">฿0</strong>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="payment-slip-input">แนบสลิปโอนเงินจริง (เพื่อยืนยันยอดชำระและจัดส่งสินค้า) *</label>
+                  <div class="slip-dropzone">
+                    <input type="file" id="payment-slip-input" accept="image/*" required />
+                    <div id="slip-preview-box" class="slip-preview-box" style="display: none;">
+                      <img id="slip-preview-img" class="slip-preview-img" alt="ตัวอย่างสลิปที่แนบ" />
+                      <div style="display: flex; align-items: center; gap: 8px;">
+                        <span id="slip-file-name" style="font-size: 0.78rem; color: #0f766e; font-weight: 600;"></span>
+                        <button type="button" class="btn-outline-sm" id="slip-clear-btn" style="padding: 4px 10px;">ลบรูปสลิป</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="store-note">หมายเหตุถึงร้าน (ไม่ใส่ก็ได้)</label>
+                  <textarea id="store-note" rows="2" placeholder="เช่น ฝากห่อของขวัญ หรือระบุช่วงเวลารับพัสดุ (ไม่บังคับ)"></textarea>
+                </div>
+
+                <button type="submit" class="btn-primary" id="confirm-order-btn" style="width: 100%; font-size: 0.96rem; padding: 13px 18px;">
+                  ยืนยันคำสั่งซื้อสินค้า
+                </button>
+              </form>
             </div>
-            <div id="track-order-result" style="font-size: 0.84rem; color: var(--muted);"></div>
           </div>
         </div>
 
-        <!-- Panel 3: Location (Siam Paragon) -->
-        <div class="glass-card panel" id="location">
-          <h3 style="margin-bottom: 6px;">ที่ตั้งร้าน Siam Paragon</h3>
-          <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 10px;">
-            สัมผัสเนื้อผ้านุ่มละมุนของจริงและทดลองไซซ์ได้ที่หน้าร้านของเราทุกวัน
-          </p>
+        <!-- SUB-TAB 2: ORDER HISTORY, MEMBERSHIP TIER & E-RECEIPT / A6 LABEL -->
+        <div id="checkout-tab-history" style="display: none;">
+          <div id="checkout-success-banner" class="checkout-success-banner" style="display: none;"></div>
 
-          <div class="address-lines">Friday Label (Kids' Planet Zone, 3rd Floor)
-Siam Paragon
-991/1 Rama 1 Road, Pathumwan
-Bangkok 10330, Thailand
-เปิดบริการทุกวัน 10:00 – 22:00 น.</div>
+          <!-- Membership Cumulative Spending Tier Card -->
+          <div id="customer-membership-card" class="glass-card panel loyalty-card" style="margin-bottom: 20px;"></div>
 
-          <iframe
-            class="map-frame"
-            title="แผนที่ร้าน Friday Label ที่ Siam Paragon"
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            src="https://maps.google.com/maps?q=Siam%20Paragon%20Bangkok%2010330&t=&z=16&ie=UTF8&iwloc=&output=embed">
-          </iframe>
-
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <a
-              class="btn-sm"
-              href="https://www.google.com/maps/search/?api=1&query=Siam+Paragon+991%2F1+Rama+1+Road+Pathumwan+Bangkok+10330"
-              target="_blank"
-              rel="noopener noreferrer">
-              เปิดใน Google Maps
-            </a>
-          </div>
-        </div>
-
-        <!-- Customer Live Order History (Status & Tracking Number from Firestore) -->
-        <div class="glass-card panel customer-history-panel" id="customer-order-history-card" style="grid-column: 1 / -1;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-            <div>
-              <h3 style="margin-bottom: 3px;">ประวัติการสั่งซื้อของฉัน (อัปเดตสถานะ &amp; เลขพัสดุเรียลไทม์)</h3>
-              <p style="font-size: 0.84rem; color: var(--muted);">ติดตามสถานะจากร้าน Friday Label: รอตรวจสลิป → ยืนยันแล้ว (รอแพ็ก) → จัดส่งแล้ว พร้อมคัดลอกเลขพัสดุ</p>
+          <!-- Customer Order History List -->
+          <div class="glass-card panel customer-history-panel" id="customer-order-history-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+              <div>
+                <h3 style="margin-bottom: 3px;">ประวัติการสั่งซื้อของฉัน (อัปเดตสถานะ &amp; เลขพัสดุเรียลไทม์)</h3>
+                <p style="font-size: 0.84rem; color: var(--muted);">ตรวจสอบสถานะการจัดส่ง คัดลอกเลขพัสดุ ดูและพิมพ์ใบเสร็จรับเงิน หรือใบปะหน้าพัสดุ (A6)</p>
+              </div>
+              <span class="section-kicker" style="margin: 0;">Live Firebase Sync</span>
             </div>
-            <span class="section-kicker" style="margin: 0;">Live Firebase Sync</span>
+            <div id="customer-order-history-list" class="customer-orders-list"></div>
+
+            <!-- Order Lookup -->
+            <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);">
+              <label for="track-order-input">ค้นหาสถานะออเดอร์เพิ่มเติม (กรอก Order ID เช่น FL-... หรือเบอร์โทร)</label>
+              <div class="promo-row" style="margin-bottom: 8px;">
+                <input type="text" id="track-order-input" placeholder="กรอกรหัสออเดอร์ หรือ เบอร์โทร" />
+                <button type="button" class="btn-outline-sm" id="track-order-btn">ค้นหา</button>
+              </div>
+              <div id="track-order-result" style="font-size: 0.84rem; color: var(--muted);"></div>
+            </div>
           </div>
-          <div id="customer-order-history-list" class="customer-orders-list"></div>
         </div>
       </div>
     </section>
@@ -513,12 +498,46 @@ Bangkok 10330, Thailand
     </div>
   </main>
 
-  <footer>
-    <div style="display: inline-flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-      <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 34px; height: 34px;" />
-      <strong style="font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: 0.08em; font-size: 1.05rem;">FRIDAY LABEL — MAISON ENFANT</strong>
+  <footer id="location">
+    <div class="container">
+      <div class="footer-boutique-grid">
+        <div class="footer-boutique-info">
+          <div style="display: inline-flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+            <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 38px; height: 38px; border: 1px solid var(--border);" />
+            <strong style="font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: 0.1em; font-size: 1.15rem; color: var(--ink);">FRIDAY LABEL — MAISON ENFANT</strong>
+          </div>
+          <h3 style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.45rem; font-weight: 500; color: var(--ink); margin-bottom: 6px;">ที่ตั้งร้าน Siam Paragon</h3>
+          <p style="font-size: 0.86rem; color: var(--muted); margin-bottom: 12px;">
+            เชิญสัมผัสเนื้อผ้านุ่มละมุนของจริงและลองไซซ์ได้ที่บูติกของเราทุกวัน
+          </p>
+          <div class="address-lines" style="text-align: left; background: var(--bg-white);">Friday Label (Kids' Planet Zone, 3rd Floor)
+Siam Paragon
+991/1 Rama 1 Road, Pathumwan
+Bangkok 10330, Thailand
+เปิดบริการทุกวัน 10:00 – 22:00 น.</div>
+          <a
+            class="btn-sm"
+            href="https://www.google.com/maps/search/?api=1&query=Siam+Paragon+991%2F1+Rama+1+Road+Pathumwan+Bangkok+10330"
+            target="_blank"
+            rel="noopener noreferrer">
+            เปิดใน Google Maps
+          </a>
+        </div>
+        <div>
+          <iframe
+            class="map-frame"
+            style="height: 270px; margin: 0;"
+            title="แผนที่ร้าน Friday Label ที่ Siam Paragon"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            src="https://maps.google.com/maps?q=Siam%20Paragon%20Bangkok%2010330&t=&z=16&ie=UTF8&iwloc=&output=embed">
+          </iframe>
+        </div>
+      </div>
+      <div style="margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted);">
+        Siam Paragon · Kids' Planet Zone, 3rd Floor · 991/1 Rama 1 Road, Pathumwan, Bangkok 10330
+      </div>
     </div>
-    <p>Siam Paragon · Kids' Planet Zone, 3rd Floor · 991/1 Rama 1 Road, Pathumwan, Bangkok 10330</p>
   </footer>
 
   <!-- =========================================================
@@ -604,7 +623,7 @@ Bangkok 10330, Thailand
       <button type="button" class="quick-chip" data-q="แนะนำชุดเด็กผู้หญิงและราคา">ชุดเด็กผู้หญิง</button>
       <button type="button" class="quick-chip" data-q="มีไซซ์อะไรบ้าง และเนื้อผ้าเป็นอย่างไร">ไซซ์ &amp; เนื้อผ้า</button>
       <button type="button" class="quick-chip" data-q="ร้านอยู่ที่ไหน เปิดกี่โมง">สยามพารากอน</button>
-      <button type="button" class="quick-chip" data-q="วิธีสั่งซื้อ ค่าส่ง โค้ดส่วนลด">สั่งซื้อ &amp; โค้ดลด</button>
+      <button type="button" class="quick-chip" data-q="วิธีสั่งซื้อ ค่าส่ง สิทธิ์สมาชิก">สั่งซื้อ &amp; สิทธิ์สมาชิก</button>
       <button type="button" class="quick-chip" data-q="โลโก้บนเสื้อผ้าและวิดีโอหน้าแรก">โลโก้แบรนด์ &amp; คอลเลกชัน</button>
     </div>
 
@@ -639,7 +658,10 @@ Bangkok 10330, Thailand
   <!-- Dedicated A6 (105mm x 148mm) Print Mount -->
   <div id="a6-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js?v=20261221-8"></script>
+  <!-- Dedicated E-Receipt Print Mount -->
+  <div id="receipt-print-root" aria-hidden="true"></div>
+
+  <script src="./app.js?v=20261221-9"></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -956,33 +978,74 @@ Bangkok 10330, Thailand
       }
     }
 
-    function unsubscribeCustomerOrders() {
-      if (customerOrdersUnsubscribe) {
-        customerOrdersUnsubscribe();
-        customerOrdersUnsubscribe = null;
+    let customerUidOrdersUnsubscribe = null;
+    let customerEmailOrdersUnsubscribe = null;
+    let customerOrdersByUidMap = new Map();
+    let customerOrdersByEmailMap = new Map();
+
+    function emitMergedCustomerOrders() {
+      const merged = new Map();
+      customerOrdersByUidMap.forEach((v, k) => merged.set(k, v));
+      customerOrdersByEmailMap.forEach((v, k) => merged.set(k, v));
+      const list = Array.from(merged.values()).sort((a, b) =>
+        String(b.timestamp || "").localeCompare(String(a.timestamp || ""))
+      );
+      if (typeof window.handleFirebaseCustomerOrdersUpdate === "function") {
+        window.handleFirebaseCustomerOrdersUpdate(list);
       }
+    }
+
+    function unsubscribeCustomerOrders() {
+      if (customerUidOrdersUnsubscribe) {
+        customerUidOrdersUnsubscribe();
+        customerUidOrdersUnsubscribe = null;
+      }
+      if (customerEmailOrdersUnsubscribe) {
+        customerEmailOrdersUnsubscribe();
+        customerEmailOrdersUnsubscribe = null;
+      }
+      customerOrdersByUidMap.clear();
+      customerOrdersByEmailMap.clear();
     }
 
     function subscribeCustomerOrders() {
       unsubscribeCustomerOrders();
-      if (!auth.currentUser?.uid) return;
-      const qRef = query(collection(db, "orders"), where("uid", "==", auth.currentUser.uid));
-      customerOrdersUnsubscribe = onSnapshot(
-        qRef,
-        (snapshot) => {
-          const list = [];
-          snapshot.forEach((docSnap) => {
-            list.push(mapOrderSnapshotDoc(docSnap));
-          });
-          list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
-          if (typeof window.handleFirebaseCustomerOrdersUpdate === "function") {
-            window.handleFirebaseCustomerOrdersUpdate(list);
+      const user = auth.currentUser;
+      if (!user) return;
+      if (user.uid) {
+        const qUid = query(collection(db, "orders"), where("uid", "==", user.uid));
+        customerUidOrdersUnsubscribe = onSnapshot(
+          qUid,
+          (snapshot) => {
+            customerOrdersByUidMap.clear();
+            snapshot.forEach((docSnap) => {
+              const mapped = mapOrderSnapshotDoc(docSnap);
+              customerOrdersByUidMap.set(mapped.orderId || docSnap.id, mapped);
+            });
+            emitMergedCustomerOrders();
+          },
+          (err) => {
+            console.error(err?.code || "unknown", err?.message || err);
           }
-        },
-        (err) => {
-          console.error(err?.code || "unknown", err?.message || err);
-        }
-      );
+        );
+      }
+      if (user.email) {
+        const qEmail = query(collection(db, "orders"), where("googleEmail", "==", user.email));
+        customerEmailOrdersUnsubscribe = onSnapshot(
+          qEmail,
+          (snapshot) => {
+            customerOrdersByEmailMap.clear();
+            snapshot.forEach((docSnap) => {
+              const mapped = mapOrderSnapshotDoc(docSnap);
+              customerOrdersByEmailMap.set(mapped.orderId || docSnap.id, mapped);
+            });
+            emitMergedCustomerOrders();
+          },
+          (err) => {
+            console.error(err?.code || "unknown", err?.message || err);
+          }
+        );
+      }
     }
 
     function unsubscribeAdminOrders() {

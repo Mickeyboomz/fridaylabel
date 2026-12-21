@@ -353,10 +353,12 @@ const sizeGuideRows = [
   { size: "10-11Y", age: "10 – 11 ปี", height: "136 – 145 ซม.", chest: "30 นิ้ว", weight: "31 – 38 กก." }
 ];
 
-const promoCodes = {
-  FRIDAY10: { type: "percent", value: 10, desc: "ส่วนลด 10% สำหรับคอลเลกชัน Friday Label" },
-  PARAGON: { type: "freeship", value: 0, desc: "ส่งฟรีทุกออเดอร์ทันที" }
-};
+// Cumulative Spending Tier Thresholds (Confirmed/Shipped orders only)
+const MEMBER_LOYALTY_TIERS = [
+  { min: 10000, discountPct: 25, label: "Atelier Gold (ลด 25%)" },
+  { min: 5000, discountPct: 10, label: "Maison Silver (ลด 10%)" },
+  { min: 3000, discountPct: 5, label: "Club Member (ลด 5%)" }
+];
 
 // ============================================================================
 // STATE MANAGEMENT & VISITOR ANALYTICS
@@ -367,7 +369,8 @@ products.forEach((p) => { selectedSizes[p.id] = p.sizes[1] || p.sizes[0]; }); //
 
 let activeFilter = "all";
 let searchQuery = "";
-let activePromoCode = "";
+let activeCheckoutTab = "order";
+let latestCreatedOrderId = "";
 let pendingSlipDataUrl = "";
 let pendingSlipFileName = "";
 
@@ -421,7 +424,8 @@ function mergeOrderData(prevOrder, nextPatch) {
     "slipFileName",
     "timestamp",
     "storeNote",
-    "promoCode",
+    "memberDiscountPct",
+    "memberTierLabel",
     "dateKey",
     "year",
     "month",
@@ -762,6 +766,7 @@ window.handleFirebaseCustomerOrdersUpdate = function handleFirebaseCustomerOrder
   customerCloudOrders = Array.isArray(ordersList) ? ordersList : [];
   hasCustomerCloudOrdersSnapshot = true;
   renderCustomerOrderHistory();
+  renderCart();
 };
 
 window.onFridayFirebaseReady = function onFridayFirebaseReady() {
@@ -814,7 +819,7 @@ function syncGoogleAuthUI() {
   const user = getGoogleUser();
   const navArea = document.getElementById("google-nav-area");
   const checkoutGate = document.getElementById("checkout-login-gate");
-  const checkoutGrid = document.getElementById("checkout-authenticated-grid");
+  const checkoutShell = document.getElementById("checkout-authenticated-shell");
   const checkoutBanner = document.getElementById("checkout-user-banner");
 
   if (navArea) {
@@ -841,10 +846,10 @@ function syncGoogleAuthUI() {
     }
   }
 
-  if (checkoutGate && checkoutGrid && checkoutBanner) {
+  if (checkoutGate && checkoutShell && checkoutBanner) {
     if (user) {
       checkoutGate.style.display = "none";
-      checkoutGrid.style.display = "grid";
+      checkoutShell.style.display = "block";
       checkoutBanner.style.display = "flex";
       const safeName = escapeHtml(user.name || user.email || "Google User");
       const safeEmail = escapeHtml(user.email || "");
@@ -854,7 +859,7 @@ function syncGoogleAuthUI() {
           <span class="user-avatar" style="width: 36px; height: 36px;">${avatarHtml}</span>
           <div>
             <strong style="display: block; font-size: 0.92rem; color: var(--ink-strong);">เข้าสู่ระบบ Google แล้ว: ${safeName}</strong>
-            <span style="font-size: 0.8rem; color: var(--muted);">${safeEmail} · พร้อมสั่งซื้อสินค้าและแนบสลิป</span>
+            <span style="font-size: 0.8rem; color: var(--muted);">${safeEmail} · พร้อมสั่งซื้อและสะสมยอดสมาชิกรับส่วนลดสูงสุด 25%</span>
           </div>
         </div>
         <button type="button" class="btn-outline-sm" id="checkout-switch-account-btn">Logout / ออกจากระบบ</button>
@@ -866,9 +871,11 @@ function syncGoogleAuthUI() {
         custNameEl.value = user.name || "";
       }
       renderCustomerOrderHistory();
+      renderCart();
+      switchCheckoutTab(activeCheckoutTab);
     } else {
       checkoutGate.style.display = "block";
-      checkoutGrid.style.display = "none";
+      checkoutShell.style.display = "none";
       checkoutBanner.style.display = "none";
     }
   }
@@ -1021,7 +1028,7 @@ window.addEventListener("hashchange", () => {
   } else if (hashPage === "store") {
     navigateTo("home", "#store", false);
   } else if (hashPage === "location") {
-    navigateTo("checkout", "#location", false);
+    navigateTo("home", "#location", false);
   } else if (hashPage === "live-dashboard") {
     navigateTo("dashboard", null, false);
   }
@@ -1168,29 +1175,88 @@ function getSelectedCarrier() {
   return checked ? checked.value : "Kerry Express";
 }
 
+function getCumulativeMemberTier(user = getGoogleUser()) {
+  if (!user) {
+    return {
+      totalSpent: 0,
+      qualifyingCount: 0,
+      discountPct: 0,
+      tierLabel: "Standard Member (0%)",
+      nextThreshold: 3000,
+      nextDiscountPct: 5,
+      remainingToNext: 3000,
+      progressPct: 0
+    };
+  }
+  const orders = getCustomerOrdersList();
+  // Strictly count ONLY completed/confirmed orders ("ยืนยันแล้ว (รอแพ็ก)" or "จัดส่งแล้ว")
+  const qualifying = orders.filter((o) => {
+    const st = normalizeOrderStatus(o.status);
+    return st === "ยืนยันแล้ว (รอแพ็ก)" || st === "จัดส่งแล้ว";
+  });
+  const totalSpent = qualifying.reduce((sum, o) => sum + Number(o.totalAmount || o.subtotal || 0), 0);
+
+  let discountPct = 0;
+  let tierLabel = "Standard Member (0%)";
+  for (const tier of MEMBER_LOYALTY_TIERS) {
+    if (totalSpent >= tier.min) {
+      discountPct = tier.discountPct;
+      tierLabel = tier.label;
+      break;
+    }
+  }
+
+  let nextThreshold = null;
+  let nextDiscountPct = null;
+  let prevThreshold = 0;
+  if (totalSpent < 3000) {
+    nextThreshold = 3000;
+    nextDiscountPct = 5;
+    prevThreshold = 0;
+  } else if (totalSpent < 5000) {
+    nextThreshold = 5000;
+    nextDiscountPct = 10;
+    prevThreshold = 3000;
+  } else if (totalSpent < 10000) {
+    nextThreshold = 10000;
+    nextDiscountPct = 25;
+    prevThreshold = 5000;
+  }
+
+  const remainingToNext = nextThreshold !== null ? Math.max(0, nextThreshold - totalSpent) : 0;
+  const progressPct =
+    nextThreshold !== null
+      ? Math.min(100, Math.max(0, Math.round(((totalSpent - prevThreshold) / (nextThreshold - prevThreshold)) * 100)))
+      : 100;
+
+  return {
+    totalSpent,
+    qualifyingCount: qualifying.length,
+    discountPct,
+    tierLabel,
+    nextThreshold,
+    nextDiscountPct,
+    remainingToNext,
+    progressPct
+  };
+}
+
 function calculateTotals() {
   const subtotal = cart.reduce((sum, item) => {
     const prod = products.find((p) => p.id === item.id);
     return sum + (prod ? prod.price * item.qty : 0);
   }, 0);
 
-  let discount = 0;
-  let forceFreeShip = false;
-  if (activePromoCode && promoCodes[activePromoCode]) {
-    const promo = promoCodes[activePromoCode];
-    if (promo.type === "percent") {
-      discount = Math.round((subtotal * promo.value) / 100);
-    } else if (promo.type === "freeship") {
-      forceFreeShip = true;
-    }
-  }
+  const memberTier = getCumulativeMemberTier(getGoogleUser());
+  const discountPct = memberTier.discountPct;
+  const discount = discountPct > 0 ? Math.round((subtotal * discountPct) / 100) : 0;
 
   const carrier = getSelectedCarrier();
   const afterDiscount = Math.max(0, subtotal - discount);
-  const shipping = subtotal === 0 || forceFreeShip || afterDiscount >= 3000 ? 0 : 35;
+  const shipping = subtotal === 0 || afterDiscount >= 3000 ? 0 : 35;
   const total = afterDiscount + shipping;
 
-  return { subtotal, discount, shipping, total, carrier };
+  return { subtotal, discount, discountPct, memberTier, shipping, total, carrier };
 }
 
 function renderCart() {
@@ -1207,9 +1273,21 @@ function renderCart() {
     mobileBadgeEl.style.display = totalQty > 0 ? "inline-flex" : "none";
   }
 
-  const { subtotal, discount, shipping, total, carrier } = calculateTotals();
+  const { subtotal, discount, discountPct, memberTier, shipping, total, carrier } = calculateTotals();
   document.getElementById("summary-subtotal").textContent = formatBaht(subtotal);
+  const discountLabelEl = document.getElementById("summary-discount-label");
+  if (discountLabelEl) {
+    discountLabelEl.textContent = `ส่วนลดสมาชิกสะสม (${discountPct}%)`;
+  }
   document.getElementById("summary-discount").textContent = `-${formatBaht(discount)}`;
+  const tierBarTextEl = document.getElementById("checkout-member-tier-text");
+  if (tierBarTextEl) {
+    if (discountPct > 0) {
+      tierBarTextEl.textContent = `${memberTier.tierLabel} · ยอดสะสมสำเร็จ ${formatBaht(memberTier.totalSpent)} (รับส่วนลด ${discountPct}% อัตโนมัติ)`;
+    } else {
+      tierBarTextEl.textContent = `ยอดสะสมสำเร็จ ${formatBaht(memberTier.totalSpent)} · ซื้อเพิ่มอีก ${formatBaht(memberTier.remainingToNext)} เพื่อรับส่วนลด 5%`;
+    }
+  }
   const shipLabelEl = document.getElementById("summary-shipping-label");
   if (shipLabelEl) {
     shipLabelEl.textContent = `ค่าจัดส่ง (${carrier} · ฟรีเมื่อครบ ฿3,000)`;
@@ -1405,27 +1483,26 @@ document.getElementById("slip-clear-btn")?.addEventListener("click", () => {
   if (previewBox) previewBox.style.display = "none";
 });
 
-document.getElementById("apply-promo-btn").addEventListener("click", () => {
-  const input = document.getElementById("promo-input");
-  const msgEl = document.getElementById("promo-msg");
-  const code = input.value.trim().toUpperCase();
-  if (!code) {
-    activePromoCode = "";
-    msgEl.textContent = "";
-    renderCart();
-    return;
+function switchCheckoutTab(tabName) {
+  activeCheckoutTab = tabName === "history" ? "history" : "order";
+  const orderBtn = document.getElementById("checkout-tab-btn-order");
+  const histBtn = document.getElementById("checkout-tab-btn-history");
+  const orderTab = document.getElementById("checkout-tab-order");
+  const histTab = document.getElementById("checkout-tab-history");
+  if (orderBtn) orderBtn.classList.toggle("active", activeCheckoutTab === "order");
+  if (histBtn) histBtn.classList.toggle("active", activeCheckoutTab === "history");
+  if (orderTab) orderTab.style.display = activeCheckoutTab === "order" ? "block" : "none";
+  if (histTab) histTab.style.display = activeCheckoutTab === "history" ? "block" : "none";
+  if (activeCheckoutTab === "history") {
+    renderCustomerOrderHistory();
   }
-  if (promoCodes[code]) {
-    activePromoCode = code;
-    msgEl.style.color = "#0f766e";
-    msgEl.textContent = `ใช้โค้ด ${code} สำเร็จ: ${promoCodes[code].desc}`;
-    showToast(`ใช้โค้ดส่วนลด ${code} สำเร็จ!`);
-  } else {
-    activePromoCode = "";
-    msgEl.style.color = "#be123c";
-    msgEl.textContent = "ไม่พบโค้ดนี้ (ลองใช้ FRIDAY10 หรือ PARAGON)";
+}
+
+document.addEventListener("click", (e) => {
+  const ctab = e.target.closest("[data-checkout-tab]");
+  if (ctab) {
+    switchCheckoutTab(ctab.dataset.checkoutTab);
   }
-  renderCart();
 });
 
 function renderQRPattern(amount) {
@@ -1556,27 +1633,108 @@ function getCustomerOrdersList() {
 
 function renderCustomerOrderHistory() {
   const container = document.getElementById("customer-order-history-list");
-  if (!container) return;
+  const loyaltyCard = document.getElementById("customer-membership-card");
+  const countBadge = document.getElementById("checkout-history-count-badge");
+  const successBanner = document.getElementById("checkout-success-banner");
   const user = getGoogleUser();
+
+  if (successBanner) {
+    if (latestCreatedOrderId && user) {
+      successBanner.style.display = "flex";
+      successBanner.innerHTML = `
+        <span><strong>สั่งซื้อสำเร็จ รอแอดมินตรวจสอบสลิป</strong> (รหัสออเดอร์: ${escapeHtml(latestCreatedOrderId)}) — สามารถดูใบเสร็จและติดตามสถานะได้ด้านล่างครับ</span>
+        <button type="button" class="btn-outline-sm" id="dismiss-success-banner-btn" style="padding: 4px 10px;">ปิดข้อความ</button>
+      `;
+      document.getElementById("dismiss-success-banner-btn")?.addEventListener("click", () => {
+        latestCreatedOrderId = "";
+        successBanner.style.display = "none";
+      });
+    } else {
+      successBanner.style.display = "none";
+    }
+  }
+
   if (!user) {
-    container.innerHTML = "";
+    if (container) container.innerHTML = "";
+    if (loyaltyCard) loyaltyCard.innerHTML = "";
+    if (countBadge) countBadge.style.display = "none";
     return;
   }
+
   const orders = getCustomerOrdersList();
+  if (countBadge) {
+    countBadge.textContent = String(orders.length);
+    countBadge.style.display = orders.length > 0 ? "inline-block" : "none";
+  }
+
+  // Render Cumulative Spending Tier Card
+  if (loyaltyCard) {
+    const tier = getCumulativeMemberTier(user);
+    const nextMsg =
+      tier.nextThreshold !== null
+        ? `ซื้อเพิ่มอีก <strong>${formatBaht(tier.remainingToNext)}</strong> เพื่อรับส่วนลด <strong>${tier.nextDiscountPct}%</strong> (ยอดสะสมคิดเฉพาะออเดอร์ที่ยืนยันแล้ว / จัดส่งแล้ว)`
+        : `คุณได้รับสิทธิ์ส่วนลดสมาชิกระดับสูงสุด <strong>25%</strong> ทุกการสั่งซื้อแล้ว`;
+
+    loyaltyCard.innerHTML = `
+      <div class="loyalty-head">
+        <div>
+          <span class="section-kicker" style="margin-bottom: 6px;">MEMBERSHIP REWARDS · คิดจากยอดที่ยืนยัน/จัดส่งแล้วเท่านั้น</span>
+          <h3 style="font-size: 1.25rem; color: var(--ink);">ระดับสมาชิก &amp; ยอดสะสมของคุณ</h3>
+        </div>
+        <span class="loyalty-tier-badge">ส่วนลดสมาชิกปัจจุบัน: ${tier.discountPct}%</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <span style="font-size: 0.82rem; color: var(--muted);">ยอดสั่งซื้อสะสมสำเร็จ (${tier.qualifyingCount} ออเดอร์)</span>
+          <div style="font-family: var(--font-editorial); font-size: 1.9rem; font-weight: 600; color: var(--ink); line-height: 1.2;">${formatBaht(tier.totalSpent)}</div>
+        </div>
+        <div style="font-size: 0.84rem; color: var(--ink);">${tier.tierLabel}</div>
+      </div>
+      <div class="loyalty-progress-track" role="progressbar" aria-valuenow="${tier.progressPct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="loyalty-progress-fill" style="width: ${tier.progressPct}%;"></div>
+      </div>
+      <div style="font-size: 0.82rem; color: var(--muted);">${nextMsg}</div>
+      <div class="loyalty-milestones">
+        <div class="loyalty-milestone ${tier.totalSpent >= 3000 ? "reached" : ""}">
+          <strong>ครบ ฿3,000 → ลด 5%</strong>
+          <span>Club Member</span>
+        </div>
+        <div class="loyalty-milestone ${tier.totalSpent >= 5000 ? "reached" : ""}">
+          <strong>ครบ ฿5,000 → ลด 10%</strong>
+          <span>Maison Silver</span>
+        </div>
+        <div class="loyalty-milestone ${tier.totalSpent >= 10000 ? "reached" : ""}">
+          <strong>ครบ ฿10,000 → ลด 25%</strong>
+          <span>Atelier Gold</span>
+        </div>
+      </div>
+    `;
+  }
+
+  if (!container) return;
   if (orders.length === 0) {
-    container.innerHTML = `<p style="font-size: 0.86rem; color: var(--muted); padding: 14px; background: var(--bg-ivory); border: 1px solid var(--border); border-radius: 0px;">ยังไม่มีประวัติคำสั่งซื้อสำหรับบัญชี ${escapeHtml(user.email || user.name)} เมื่อสั่งซื้อแล้วสถานะและเลขพัสดุจะอัปเดตที่ช่องนี้ทันทีครับ</p>`;
+    container.innerHTML = `<p style="font-size: 0.86rem; color: var(--muted); padding: 14px; background: var(--bg-ivory); border: 1px solid var(--border); border-radius: 0px;">ยังไม่มีประวัติคำสั่งซื้อสำหรับบัญชี ${escapeHtml(user.email || user.name)} เมื่อสั่งซื้อแล้วสถานะ ใบเสร็จ และเลขพัสดุจะแสดงที่แท็บนี้ทันทีครับ</p>`;
     return;
   }
+
   container.innerHTML = orders
     .map((o) => {
       const meta = getOrderStatusMeta(o.status);
       const timeLabel = o.timestamp ? new Date(o.timestamp).toLocaleString("th-TH") : "-";
+      const itemsText =
+        Array.isArray(o.itemDetails) && o.itemDetails.length > 0
+          ? o.itemDetails.map((it) => `${escapeHtml(it.name)} (ไซซ์ ${escapeHtml(it.size)} × ${Number(it.qty || 1)})`).join(", ")
+          : escapeHtml(o.items || "-");
+      const discountNote =
+        Number(o.discount || 0) > 0
+          ? ` · ส่วนลดสมาชิก${Number(o.memberDiscountPct || 0) > 0 ? ` (${Number(o.memberDiscountPct)}%)` : ""}: -${formatBaht(o.discount)}`
+          : "";
       const trackingHtml = o.trackingNumber
         ? `<div class="cust-tracking-pill">
              <span>เลขพัสดุ (${escapeHtml(o.shippingCarrier || "ขนส่ง")}): <strong>${escapeHtml(o.trackingNumber)}</strong></span>
              <button type="button" class="btn-outline-sm" data-copy-tracking="${escapeHtml(o.trackingNumber)}" style="padding: 4px 12px; font-size: 0.74rem;">คัดลอกเลขพัสดุ</button>
            </div>`
-        : `<div class="cust-tracking-empty">เลขพัสดุ: ยังไม่ออกเลขพัสดุ (รอร้านจัดส่ง)</div>`;
+        : `<div class="cust-tracking-empty">เลขพัสดุ: รอแอดมินตรวจสอบสลิปและอัปเดตเลขพัสดุ</div>`;
       return `
         <div class="customer-order-card">
           <div class="cust-order-head">
@@ -1586,11 +1744,15 @@ function renderCustomerOrderHistory() {
             </div>
             <span class="order-status-pill ${meta.cls}">${meta.label}</span>
           </div>
-          <div style="font-size: 0.83rem; color: var(--ink); line-height: 1.5; margin: 6px 0;">
-            <div><strong>รายการ:</strong> ${escapeHtml(o.items || "-")}</div>
-            <div><strong>ขนส่ง &amp; ยอดสุทธิ:</strong> ${escapeHtml(o.deliveryMethod || o.shippingCarrier || "-")} · <strong style="color: var(--pink-deep);">${formatBaht(o.totalAmount)}</strong></div>
+          <div style="font-size: 0.83rem; color: var(--ink); line-height: 1.55; margin: 8px 0;">
+            <div><strong>รายการสินค้า:</strong> ${itemsText}</div>
+            <div><strong>ขนส่ง &amp; ยอดสุทธิ:</strong> ${escapeHtml(o.deliveryMethod || o.shippingCarrier || "-")} · <strong style="color: var(--slate-blue);">${formatBaht(o.totalAmount)}</strong>${discountNote}</div>
           </div>
           ${trackingHtml}
+          <div class="cust-order-actions">
+            <button type="button" class="btn-outline-sm" data-cust-receipt="${escapeHtml(o.orderId)}" style="padding: 6px 12px; font-size: 0.76rem;">ดู / พิมพ์ใบเสร็จ</button>
+            <button type="button" class="btn-sm" data-cust-label="${escapeHtml(o.orderId)}" style="padding: 6px 12px; font-size: 0.76rem;">พิมพ์ใบปะหน้า / เลขพัสดุ (A6)</button>
+          </div>
         </div>
       `;
     })
@@ -1599,13 +1761,29 @@ function renderCustomerOrderHistory() {
 
 document.getElementById("customer-order-history-list")?.addEventListener("click", async (e) => {
   const copyBtn = e.target.closest("[data-copy-tracking]");
-  if (!copyBtn) return;
-  const code = copyBtn.dataset.copyTracking;
-  try {
-    await navigator.clipboard.writeText(code);
-    showToast(`คัดลอกเลขพัสดุ ${code} แล้ว`);
-  } catch {
-    showToast(`เลขพัสดุของคุณคือ ${code}`);
+  if (copyBtn) {
+    const code = copyBtn.dataset.copyTracking;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(`คัดลอกเลขพัสดุ ${code} แล้ว`);
+    } catch {
+      showToast(`เลขพัสดุของคุณคือ ${code}`);
+    }
+    return;
+  }
+  const receiptBtn = e.target.closest("[data-cust-receipt]");
+  if (receiptBtn) {
+    const ord = findStoredOrder(null, receiptBtn.dataset.custReceipt);
+    if (ord) {
+      openReceiptModal(ord, "ใบเสร็จรับเงินอิเล็กทรอนิกส์อย่างเป็นทางการ (E-Receipt)");
+    } else {
+      showToast("ไม่พบข้อมูลใบเสร็จสำหรับออเดอร์นี้");
+    }
+    return;
+  }
+  const labelBtn = e.target.closest("[data-cust-label]");
+  if (labelBtn) {
+    openShippingLabelModal(labelBtn.dataset.custLabel);
   }
 });
 
@@ -1643,7 +1821,7 @@ async function adjustOrderStockOnce(orderObj, mode = "deduct") {
 function findStoredOrder(docId, orderId) {
   const dId = String(docId || "").trim();
   const oId = String(orderId || "").trim();
-  const all = getStoredOrders();
+  const all = [...getStoredOrders(), ...getCustomerOrdersList()];
   return (
     all.find(
       (o) =>
@@ -2124,7 +2302,7 @@ function renderAdminSlips() {
                   <div><strong>ผู้รับ:</strong> ${escapeHtml(o.customerName)} · <strong>โทร:</strong> ${escapeHtml(o.contact)}</div>
                   <div><strong>ที่อยู่จัดส่ง:</strong> ${escapeHtml(fullAddr)}</div>
                   <div><strong>สินค้า:</strong> ${itemsDisplay}</div>
-                  <div><strong>หมายเหตุ:</strong> ${escapeHtml(o.storeNote || "-")} ${o.promoCode && o.promoCode !== "-" ? `· <strong>โค้ด:</strong> ${escapeHtml(o.promoCode)}` : ""}</div>
+                  <div><strong>หมายเหตุ:</strong> ${escapeHtml(o.storeNote || "-")} ${Number(o.memberDiscountPct || 0) > 0 || Number(o.discount || 0) > 0 ? `· <strong>ส่วนลดสมาชิกสะสม${Number(o.memberDiscountPct || 0) > 0 ? ` (${Number(o.memberDiscountPct)}%)` : ""}:</strong> -${formatBaht(o.discount || 0)}` : ""}</div>
                   ${o.stockDeducted ? `<div style="color:#4A6B5D;font-weight:500;">ตัดสต็อกสินค้าแล้ว</div>` : ""}
                 </div>
 
@@ -2267,17 +2445,14 @@ function renderDashboard() {
   let boysCount = 0;
   let girlsCount = 0;
   const sizeCounts = {};
-  let friday10Count = 0;
-  let friday10DiscountSum = 0;
-  let paragonCount = 0;
+  let memberDiscountOrdersCount = 0;
+  let memberDiscountTotalSum = 0;
 
   activeOrders.forEach((o) => {
-    const code = String(o.promoCode || "").trim().toUpperCase();
-    if (code === "FRIDAY10") {
-      friday10Count += 1;
-      friday10DiscountSum += Number(o.discount || 0);
-    } else if (code === "PARAGON") {
-      paragonCount += 1;
+    const disc = Number(o.discount || 0);
+    if (disc > 0) {
+      memberDiscountOrdersCount += 1;
+      memberDiscountTotalSum += disc;
     }
 
     if (Array.isArray(o.itemDetails)) {
@@ -2439,17 +2614,17 @@ function renderDashboard() {
     </div>
 
     <div class="studio-box" id="dash-promo-stats-box">
-      <h4 style="margin-bottom: 6px;">สถิติการใช้โค้ดส่วนลด</h4>
+      <h4 style="margin-bottom: 6px;">สถิติส่วนลดสมาชิกสะสม (5% / 10% / 25%)</h4>
       <div class="promo-stat-grid">
         <div class="promo-stat-card">
-          <code>FRIDAY10</code>
-          <strong>${friday10Count} ครั้ง</strong>
-          <span>ลดรวม ${formatBaht(friday10DiscountSum)} (ลด 10%)</span>
+          <code>LOYALTY ORDERS</code>
+          <strong>${memberDiscountOrdersCount} ออเดอร์</strong>
+          <span>ออเดอร์ที่ได้รับสิทธิ์ส่วนลดสมาชิก</span>
         </div>
         <div class="promo-stat-card">
-          <code>PARAGON</code>
-          <strong>${paragonCount} ครั้ง</strong>
-          <span>สิทธิพิเศษส่งฟรีทุกออเดอร์</span>
+          <code>TOTAL SAVED</code>
+          <strong>${formatBaht(memberDiscountTotalSum)}</strong>
+          <span>มูลค่าส่วนลดสมาชิกรวมทั้งหมด</span>
         </div>
       </div>
     </div>
@@ -2791,7 +2966,7 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
   }
 
   try {
-    const { subtotal, discount, shipping, total, carrier } = calculateTotals();
+    const { subtotal, discount, discountPct, memberTier, shipping, total, carrier } = calculateTotals();
     const itemDetails = cart.map((c) => {
       const prod = products.find((p) => String(p.id) === String(c.id));
       return {
@@ -2855,15 +3030,15 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
       itemDetails,
       subtotal,
       discount,
+      memberDiscountPct: discountPct,
+      memberTierLabel: memberTier.tierLabel,
       shipping,
       totalAmount: total,
-      promoCode: activePromoCode || "-",
       trackingNumber: "",
       stockDeducted: false,
       status: "รอตรวจสลิป"
     };
 
-    let cloudNote = "บันทึกออเดอร์และสลิปเข้าสู่ Firebase Firestore (collection: orders) สถานะ: รอตรวจสลิป";
     let savedToFirestore = false;
     if (window.fridayFirebaseDb?.saveOrder) {
       try {
@@ -2874,7 +3049,6 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
         savedToFirestore = true;
       } catch (err) {
         console.warn("Firestore saveOrder error:", err?.code || err?.message);
-        cloudNote = `บันทึกออเดอร์สำรองในเครื่องแล้ว (Firebase: ${err?.code || err?.message})`;
       }
     }
 
@@ -2897,18 +3071,12 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
           }),
           new Promise((res) => setTimeout(res, 6000))
         ]);
-        if (savedToFirestore) {
-          cloudNote = "บันทึกเข้า Firebase Cloud (orders) และส่งเข้า Google Apps Script Webhook เรียบร้อย";
-        }
       } catch {}
     }
 
     cart = [];
-    activePromoCode = "";
     pendingSlipDataUrl = "";
     pendingSlipFileName = "";
-    document.getElementById("promo-input").value = "";
-    document.getElementById("promo-msg").textContent = "";
     const slipBox = document.getElementById("slip-preview-box");
     if (slipBox) slipBox.style.display = "none";
     saveCart();
@@ -2916,11 +3084,20 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
     document.getElementById("ship-opt-kerry")?.classList.add("selected");
     document.getElementById("ship-opt-flash")?.classList.remove("selected");
     syncMapPinPreview("");
+    latestCreatedOrderId = orderId;
     syncGoogleAuthUI();
     renderCart();
-    renderCustomerOrderHistory();
     renderDashboard();
-    openReceiptModal(payload, cloudNote);
+
+    // Redirect directly to Checkout -> Order History & Receipts sub-tab
+    navigateTo("checkout", null, true);
+    switchCheckoutTab("history");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    showToast(
+      savedToFirestore
+        ? "สั่งซื้อสำเร็จ รอแอดมินตรวจสอบสลิป"
+        : "สั่งซื้อสำเร็จ (บันทึกสำรองในเครื่อง) รอแอดมินตรวจสอบสลิป"
+    );
   } catch (fatalErr) {
     console.error("Order submit error:", fatalErr);
     showToast(`เกิดข้อผิดพลาดระหว่างส่งคำสั่งซื้อ: ${fatalErr?.message || "กรุณาลองใหม่อีกครั้ง"}`);
@@ -3119,58 +3296,158 @@ document.getElementById("open-size-guide-btn").addEventListener("click", () => {
   document.getElementById("sg-close-btn").addEventListener("click", closeModal);
 });
 
-function openReceiptModal(order, cloudNote) {
+function buildEReceiptHtml(order) {
   const fullAddr = order.houseAddress
-    ? `${order.houseAddress} แขวง/ตำบล ${order.subdistrict} เขต/อำเภอ ${order.district} จ.${order.province} ${order.zipcode}`
-    : order.addressNote;
+    ? `${order.houseAddress} แขวง/ตำบล ${order.subdistrict || "-"} เขต/อำเภอ ${order.district || "-"} จ.${order.province || "-"} ${order.zipcode || ""}`
+    : order.addressNote || "-";
+  const dateLabel = order.timestamp ? new Date(order.timestamp).toLocaleString("th-TH") : "-";
+  const discPct = Number(order.memberDiscountPct || 0);
+  const discAmt = Number(order.discount || 0);
+  const rowsHtml =
+    Array.isArray(order.itemDetails) && order.itemDetails.length > 0
+      ? order.itemDetails
+          .map((it) => {
+            const qty = Number(it.qty || 1);
+            const price = Number(it.price || 0);
+            return `
+              <tr>
+                <td>${escapeHtml(it.name)}</td>
+                <td>${escapeHtml(it.size || "-")}</td>
+                <td>${qty}</td>
+                <td>${formatBaht(price)}</td>
+                <td>${formatBaht(price * qty)}</td>
+              </tr>
+            `;
+          })
+          .join("")
+      : `<tr><td colspan="4">${escapeHtml(order.items || "-")}</td><td>${formatBaht(order.subtotal || order.totalAmount)}</td></tr>`;
+
+  return `
+    <div class="e-receipt-sheet">
+      <div class="e-receipt-head">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <img src="./assets/logo.png" alt="Friday Label" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
+          <div>
+            <strong style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; letter-spacing: 0.08em; display: block;">FRIDAY LABEL — MAISON ENFANT</strong>
+            <span style="font-size: 0.74rem; color: var(--muted);">Siam Paragon · Kids' Planet Zone, 3rd Floor · Bangkok 10330</span>
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);">OFFICIAL E-RECEIPT</div>
+          <strong style="font-size: 1rem;">${escapeHtml(order.orderId)}</strong>
+        </div>
+      </div>
+
+      <div class="e-receipt-meta-grid">
+        <div>
+          <div><strong>วันที่สั่งซื้อ:</strong> ${escapeHtml(dateLabel)}</div>
+          <div><strong>ผู้รับสินค้า:</strong> ${escapeHtml(order.customerName || "-")} (${escapeHtml(order.contact || "-")})</div>
+          <div><strong>ที่อยู่จัดส่ง:</strong> ${escapeHtml(fullAddr)}</div>
+        </div>
+        <div>
+          <div><strong>สถานะ:</strong> ${escapeHtml(normalizeOrderStatus(order.status))}</div>
+          <div><strong>ขนส่ง:</strong> ${escapeHtml(order.deliveryMethod || order.shippingCarrier || "-")}</div>
+          <div><strong>เลขพัสดุ (Tracking):</strong> ${escapeHtml(order.trackingNumber || "รอร้านจัดส่ง")}</div>
+        </div>
+      </div>
+
+      <table class="e-receipt-table">
+        <thead>
+          <tr>
+            <th>รายการสินค้า</th>
+            <th>ไซซ์</th>
+            <th>จำนวน</th>
+            <th>ราคา/หน่วย</th>
+            <th>รวม</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      <div class="e-receipt-totals">
+        <div class="e-rec-row">
+          <span>รวมราคาสินค้า</span>
+          <span>${formatBaht(order.subtotal ?? order.totalAmount)}</span>
+        </div>
+        <div class="e-rec-row">
+          <span>ส่วนลดสมาชิกสะสม${discPct > 0 ? ` (${discPct}%)` : ""}</span>
+          <span>-${formatBaht(discAmt)}</span>
+        </div>
+        <div class="e-rec-row">
+          <span>ค่าจัดส่ง (${escapeHtml(order.shippingCarrier || "-")})</span>
+          <span>${Number(order.shipping || 0) === 0 ? "ฟรี" : formatBaht(order.shipping)}</span>
+        </div>
+        <div class="e-rec-row e-rec-net">
+          <span>ยอดชำระสุทธิ</span>
+          <span>${formatBaht(order.totalAmount)}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function triggerReceiptPrint(order) {
+  if (!order) return;
+  const printRoot = document.getElementById("receipt-print-root");
+  if (!printRoot) {
+    window.print();
+    return;
+  }
+  printRoot.innerHTML = buildEReceiptHtml(order);
+  document.body.classList.add("printing-receipt");
+
+  const cleanup = () => {
+    document.body.classList.remove("printing-receipt");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  setTimeout(() => {
+    window.print();
+    setTimeout(cleanup, 1200);
+  }, 60);
+}
+
+function openReceiptModal(order, noteText = "") {
+  const fullAddr = order.houseAddress
+    ? `${order.houseAddress} แขวง/ตำบล ${order.subdistrict || "-"} เขต/อำเภอ ${order.district || "-"} จ.${order.province || "-"} ${order.zipcode || ""}`
+    : order.addressNote || "-";
 
   const lineSummary =
     `คำสั่งซื้อ Friday Label\n` +
     `รหัสออเดอร์: ${order.orderId}\n` +
-    `บัญชี Google: ${order.googleEmail || "-"}\n` +
     `ผู้รับ: ${order.customerName} (${order.contact})\n` +
     `ที่อยู่: ${fullAddr}\n` +
-    `Google Map: ${order.mapLink || "-"}\n` +
-    `ขนส่ง: ${order.deliveryMethod}\n` +
+    `ขนส่ง: ${order.deliveryMethod || order.shippingCarrier || "-"}\n` +
+    `เลขพัสดุ: ${order.trackingNumber || "รอจัดส่ง"}\n` +
     `สินค้า: ${order.items}\n` +
-    `หมายเหตุถึงร้าน: ${order.storeNote || "-"}\n` +
     `ยอดสุทธิ: ${formatBaht(order.totalAmount)}`;
 
   openModal(`
-    <div style="text-align: center; margin-bottom: 14px;">
-      <img src="./assets/logo.png" alt="Friday Label" style="width: 54px; height: 54px; margin-bottom: 8px; border: 1px solid #EAE6E1;" />
-      <h3 style="color: var(--ink-strong);">ยืนยันคำสั่งซื้อสำเร็จ (E-Receipt)</h3>
-      <p style="font-size: 0.84rem; color: #4A6B5D; font-weight: 500;">${escapeHtml(cloudNote)}</p>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+      <div>
+        <h3 style="color: var(--ink-strong); margin-bottom: 2px;">ใบเสร็จรับเงิน (E-Receipt) · ${escapeHtml(order.orderId)}</h3>
+        ${noteText ? `<p style="font-size: 0.8rem; color: var(--muted);">${escapeHtml(noteText)}</p>` : ""}
+      </div>
+      <button type="button" class="btn-outline-sm" id="rc-top-close-btn">ปิด</button>
     </div>
 
-    <div style="background: #FAF8F6; border: 1px solid #EAE6E1; padding: 16px; font-size: 0.86rem; margin-bottom: 14px; line-height: 1.6;">
-      <div><strong>Order ID:</strong> ${escapeHtml(order.orderId)}</div>
-      <div><strong>บัญชี Google:</strong> ${escapeHtml(order.googleUserName || "-")} (${escapeHtml(order.googleEmail || "-")})</div>
-      <div><strong>ผู้รับ / เบอร์โทร:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.contact)})</div>
-      <div><strong>ที่อยู่จัดส่ง:</strong> ${escapeHtml(fullAddr)}</div>
-      ${order.mapLink ? `<div><strong>Google Map:</strong> <a href="${escapeHtml(order.mapLink)}" target="_blank" rel="noopener noreferrer" style="color: var(--blue-accent);">เปิดดูพิกัดที่ปักหมุด</a></div>` : ""}
-      <div><strong>ขนส่งที่เลือก:</strong> ${escapeHtml(order.deliveryMethod)}</div>
-      <div><strong>ชำระเงิน:</strong> ${escapeHtml(order.paymentMethod)}</div>
-      ${order.storeNote ? `<div><strong>หมายเหตุถึงร้าน:</strong> ${escapeHtml(order.storeNote)}</div>` : ""}
-      <hr style="border: none; border-top: 1px solid #EAE6E1; margin: 10px 0;" />
-      <div><strong>รายการ:</strong> ${escapeHtml(order.items)}</div>
-      <div style="margin-top: 6px;">ราคาสินค้า: ${formatBaht(order.subtotal)} | ส่วนลด: -${formatBaht(order.discount)} | ค่าส่ง: ${order.shipping === 0 ? "ฟรี" : formatBaht(order.shipping)}</div>
-      <div style="font-size: 1.06rem; font-weight: 600; color: var(--ink-strong); margin-top: 6px;">ยอดชำระสุทธิ: ${formatBaht(order.totalAmount)}</div>
-      ${order.slipDataUrl ? `<div style="margin-top:10px;text-align:center;"><img src="${escapeHtml(order.slipDataUrl)}" alt="สลิปที่แนบ" style="max-width:130px;max-height:150px;border:1px solid #EAE6E1;" /></div>` : ""}
-    </div>
+    ${buildEReceiptHtml(order)}
 
-    <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
-      <button type="button" class="btn-sm" id="rc-copy-btn">คัดลอกสรุปส่ง LINE OA</button>
-      <button type="button" class="btn-outline-sm" id="rc-print-btn">พิมพ์ / บันทึก PDF</button>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px;">
+      <button type="button" class="btn-outline-sm" id="rc-copy-btn">คัดลอกสรุปออเดอร์</button>
+      <button type="button" class="btn-primary" id="rc-print-btn">พิมพ์ใบเสร็จ / บันทึก PDF</button>
       <button type="button" class="btn-outline-sm" id="rc-close-btn">เสร็จสิ้น</button>
     </div>
   `);
 
-  document.getElementById("rc-copy-btn").addEventListener("click", () => {
-    navigator.clipboard?.writeText(lineSummary).then(() => showToast("คัดลอกสรุปออเดอร์สำหรับ LINE OA แล้ว"));
+  document.getElementById("rc-copy-btn")?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(lineSummary).then(() => showToast("คัดลอกสรุปออเดอร์เรียบร้อยแล้ว"));
   });
-  document.getElementById("rc-print-btn").addEventListener("click", () => window.print());
-  document.getElementById("rc-close-btn").addEventListener("click", closeModal);
+  document.getElementById("rc-print-btn")?.addEventListener("click", () => triggerReceiptPrint(order));
+  document.getElementById("rc-close-btn")?.addEventListener("click", closeModal);
+  document.getElementById("rc-top-close-btn")?.addEventListener("click", closeModal);
 }
 
 function openCloudConfigModal() {
@@ -3266,7 +3543,7 @@ function appendChatMessage(sender, text, actions = []) {
             "#dashboard": "dashboard",
             "#live-dashboard": "dashboard",
             "#checkout": "checkout",
-            "#location": "checkout"
+            "#location": "home"
           };
           const targetPage = pageMap[act.target] || "home";
           const innerTarget = (act.target === "#location" || act.target === "#store") ? act.target : null;
@@ -3427,15 +3704,14 @@ function generateGroundedAnswer(rawQuery) {
     };
   }
 
-  // 6. Ordering, Login, Shipping, Promo Codes, QR Payment, Slips
-  if (/สั่ง|ซื้อ|ค่าส่ง|ส่งฟรี|โค้ด|ส่วนลด|จ่าย|ชำระ|โอน|สลิป|qr|kerry|flash|login|google|ล็อกอิน|เข้าสู่ระบบ|โปร/i.test(lower)) {
+  // 6. Ordering, Login, Shipping, Member Loyalty Tiers, QR Payment, Slips
+  if (/สั่ง|ซื้อ|ค่าส่ง|ส่งฟรี|ส่วนลด|สมาชิก|สะสม|จ่าย|ชำระ|โอน|สลิป|qr|kerry|flash|login|google|ล็อกอิน|เข้าสู่ระบบ|โปร/i.test(lower)) {
     return {
       text:
-        "ข้อมูลการสั่งซื้อและชำระเงินบนเว็บไซต์:\n" +
-        "• ระบบสมาชิก: ต้องเข้าสู่ระบบผ่านบัญชี Google ก่อนทำการสั่งซื้อที่หน้า 'ข้อมูลและรายการสั่งซื้อ'\n" +
-        "• ขนส่งให้เลือก 2 แบบ: Kerry Express (1–3 วัน) และ Flash Express (1–2 วัน) ค่าส่ง ฿35 (ส่งฟรีเมื่อซื้อครบ ฿3,000)\n" +
-        "• โค้ดส่วนลด: ใส่ FRIDAY10 ลด 10% หรือ PARAGON ส่งฟรี\n" +
-        "• ชำระเงิน: สแกน QR Code จากหน้าเว็บ แล้วแนบสลิปโอนเงินจริงก่อนกดยืนยันคำสั่งซื้อครับ",
+        "ข้อมูลการสั่งซื้อและสิทธิ์ส่วนลดสมาชิกสะสม Friday Label:\n" +
+        "• สมาชิกสะสมยอดซื้อ (คำนวณอัตโนมัติจากออเดอร์ที่ยืนยันแล้ว/จัดส่งแล้ว): สะสมครบ ฿3,000 ลด 5% · ครบ ฿5,000 ลด 10% · ครบ ฿10,000 ลด 25%\n" +
+        "• ขนส่ง: Kerry Express (1–3 วัน) และ Flash Express (1–2 วัน) ค่าส่ง ฿35 (ส่งฟรีเมื่อซื้อครบ ฿3,000)\n" +
+        "• ชำระเงิน: สแกน QR Code จากหน้าสั่งซื้อ แล้วแนบสลิปโอนเงินจริงก่อนยืนยันคำสั่งซื้อ",
       actions: [{ label: "ไปหน้าสั่งซื้อ & แนบสลิป", type: "scroll", target: "#checkout" }]
     };
   }
@@ -3488,7 +3764,7 @@ function generateGroundedAnswer(rawQuery) {
     return {
       text:
         "Sorry, I can only answer questions based on information available on the Friday Label website.\n" +
-        "You can ask about our Boys & Girls collection, prices, sizes (2-3Y to 10-11Y), fabric details, promo codes (FRIDAY10 / PARAGON), or our Siam Paragon boutique.",
+        "You can ask about our Boys & Girls collection, prices, sizes (2-3Y to 10-11Y), fabric details, cumulative member discounts (5% / 10% / 25%), or our Siam Paragon boutique.",
       actions: [
         { label: "View Collection", type: "scroll", target: "#store" },
         { label: "Siam Paragon Map", type: "scroll", target: "#location" }
@@ -3502,7 +3778,7 @@ function generateGroundedAnswer(rawQuery) {
       "คุณสามารถสอบถามข้อมูลที่มีบนเว็บไซต์ได้ เช่น:\n" +
       "• สินค้าเด็กผู้ชาย-เด็กผู้หญิง และชุดงานแต่ง\n" +
       "• ไซซ์ (2-3Y ถึง 10-11Y) และเนื้อผ้า\n" +
-      "• โค้ดส่วนลด (FRIDAY10 / PARAGON) ค่าจัดส่ง และวิธีสั่งซื้อ\n" +
+      "• ส่วนลดสมาชิกสะสม (5% / 10% / 25%) ค่าจัดส่ง และวิธีสั่งซื้อ\n" +
       "• พิกัด Siam Paragon ชั้น 3 โซน Kids' Planet ครับ",
     actions: [
       { label: "ดูสินค้าทั้งหมด", type: "scroll", target: "#store" },
