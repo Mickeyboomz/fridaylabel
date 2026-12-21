@@ -38,7 +38,7 @@
         <ul>
           <li><a href="#home" class="active" data-nav-page="home">หน้าแรก &amp; สินค้า</a></li>
           <li><a href="#checkout" data-nav-page="checkout">ข้อมูลและรายการสั่งซื้อ</a></li>
-          <li><a href="#dashboard" data-nav-page="dashboard">🔒 Dashboard</a></li>
+          <li class="admin-only-nav" style="display: none;"><a href="#dashboard" data-nav-page="dashboard">🔒 Dashboard</a></li>
         </ul>
       </nav>
 
@@ -253,7 +253,7 @@
       </section>
 
       <!-- Home Page Quick Navigation Portal Cards -->
-      <section class="portal-grid" aria-label="ทางลัดไปยังหน้าต่างๆ">
+      <section class="portal-grid single-portal" aria-label="ทางลัดไปยังหน้าต่างๆ">
         <button type="button" class="portal-card" data-goto-page="checkout">
           <div>
             <div class="portal-card-icon">🛍️</div>
@@ -263,11 +263,11 @@
           <span class="portal-card-cta">ไปหน้าข้อมูลและรายการสั่งซื้อ →</span>
         </button>
 
-        <button type="button" class="portal-card" data-goto-page="dashboard">
+        <button type="button" class="portal-card admin-only-nav" data-goto-page="dashboard" style="display: none;">
           <div>
             <div class="portal-card-icon">🔒</div>
             <h3>Dashboard (Admin)</h3>
-            <p>ดูยอดขาย ข้อมูลสั่งซื้อ และจำนวนผู้เข้าชมเว็บไซต์ (เฉพาะ Admin)</p>
+            <p>ดูยอดขาย ข้อมูลสั่งซื้อ และจำนวนผู้เข้าชมเว็บไซต์ (เฉพาะอีเมลแอดมิน)</p>
           </div>
           <span class="portal-card-cta">เข้าสู่ระบบ Dashboard →</span>
         </button>
@@ -310,7 +310,7 @@
           <div id="cart-items" class="cart-items"></div>
 
           <div class="promo-row">
-            <input type="text" id="promo-input" placeholder="โปรโมชั่นโค้ดส่วนลด: FRIDAY10 หรือ PARAGON" />
+            <input type="text" id="promo-input" placeholder="กรอกโค้ดส่วนลด (เช่น FRIDAY10)" />
             <button type="button" class="btn-sm" id="apply-promo-btn">ใช้โค้ด</button>
           </div>
           <p id="promo-msg" style="font-size: 0.8rem; color: var(--muted); margin-bottom: 10px;"></p>
@@ -377,10 +377,12 @@
             <div class="form-group">
               <label for="addr-map-link">8. ใส่โลเคชั่นผ่าน Google Map *</label>
               <div class="map-row">
-                <input id="addr-map-link" type="text" placeholder="วางลิงก์ Google Maps หรือกดปักหมุดพิกัดปัจจุบัน" required />
+                <input id="addr-map-link" type="text" placeholder="วางลิงก์ Google Maps (เช่น maps.app.goo.gl) หรือกดปุ่มดึงพิกัด" required />
                 <button type="button" class="btn-map-helper" id="get-gps-btn">📍 ดึงพิกัดปัจจุบัน</button>
                 <a class="btn-map-helper" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">🗺️ เปิด Maps</a>
+                <a class="btn-map-helper btn-map-preview" id="preview-map-pin-btn" href="#" target="_blank" rel="noopener noreferrer" style="display: none; text-decoration: none;">🔍 ดูหมุดที่ปัก</a>
               </div>
+              <small id="map-pin-hint" style="display: none; margin-top: 5px; font-size: 0.76rem; color: #0f766e;"></small>
             </div>
 
             <div class="form-group">
@@ -410,7 +412,14 @@
               <div style="font-weight: 800; font-size: 0.88rem; color: var(--blue-deep);">
                 💳 สแกน QR Code เพื่อชำระเงิน (Friday Label PromptPay)
               </div>
-              <img src="./assets/QR.jpg" alt="QR Code ชำระเงิน Friday Label" class="qr-img" />
+              <div class="qr-stage">
+                <div id="qr-code-wrap" class="qr-code-wrap is-locked">
+                  <img src="./assets/QR.jpg" alt="QR Code ชำระเงิน Friday Label" class="qr-img" />
+                </div>
+                <div id="qr-empty-overlay" class="qr-empty-overlay">
+                  <span>🛍️ กรุณาเลือกสินค้าลงตะกร้าเพื่อแสดง QR Code ชำระเงิน</span>
+                </div>
+              </div>
               <div style="font-size: 0.84rem; color: var(--muted);">
                 ยอดโอนสุทธิ: <strong id="qr-amount-text" style="color: var(--pink-deep); font-size: 1rem;">฿0</strong>
               </div>
@@ -418,7 +427,7 @@
 
             <!-- 9. Attach Payment Slip -->
             <div class="form-group">
-              <label for="payment-slip-input">📎 แนบสลิปโอนเงินจริง (ข้อมูลจะถูกส่งเข้า Dashboard แยกวัน/เดือน/ปี) *</label>
+              <label for="payment-slip-input">📎 แนบสลิปโอนเงินจริง (เพื่อยืนยันยอดชำระและจัดส่งสินค้า) *</label>
               <div class="slip-dropzone">
                 <input type="file" id="payment-slip-input" accept="image/*" required />
                 <div id="slip-preview-box" class="slip-preview-box" style="display: none;">
@@ -483,8 +492,19 @@ Bangkok 10330, Thailand
               rel="noopener noreferrer">
               🗺️ เปิดใน Google Maps
             </a>
-            <button type="button" class="btn-outline-sm" id="open-cloud-config-btn-2">☁️ เชื่อมต่อ Google Sheets</button>
           </div>
+        </div>
+
+        <!-- Customer Live Order History (Status & Tracking Number from Firestore) -->
+        <div class="glass-card panel customer-history-panel" id="customer-order-history-card" style="grid-column: 1 / -1;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+            <div>
+              <h3 style="margin-bottom: 3px;">📦 ประวัติการสั่งซื้อของฉัน (อัปเดตสถานะ &amp; เลขพัสดุเรียลไทม์)</h3>
+              <p style="font-size: 0.84rem; color: var(--muted);">ติดตามสถานะจากร้าน Friday Label: รอตรวจสลิป → ยืนยันแล้ว / รอแพ็ก → จัดส่งแล้ว พร้อมคัดลอกเลขพัสดุ</p>
+            </div>
+            <span class="section-kicker" style="margin: 0;">Live Firebase Sync</span>
+          </div>
+          <div id="customer-order-history-list" class="customer-orders-list"></div>
         </div>
       </div>
     </section>
@@ -495,26 +515,16 @@ Bangkok 10330, Thailand
          ========================================================= -->
     <div class="page-view" data-page="dashboard">
     <section id="dashboard" class="section">
-      <!-- Admin Auth Gate -->
-      <div id="admin-gate-card" class="glass-card panel" style="max-width: 460px; margin: 36px auto; text-align: center;">
-        <span class="section-kicker">Restricted Area · Admin Only</span>
-        <h2 style="font-size: 1.45rem; color: var(--ink-strong); margin: 6px 0;">เข้าสู่ระบบ Dashboard ผู้ดูแลร้าน</h2>
+      <!-- Admin Auth Gate (Owner Role Guard Fallback) -->
+      <div id="admin-gate-card" class="glass-card panel" style="max-width: 480px; margin: 36px auto; text-align: center;">
+        <span class="section-kicker">Restricted Area · Owner Email Only</span>
+        <h2 style="font-size: 1.45rem; color: var(--ink-strong); margin: 6px 0;">สงวนสิทธิ์เฉพาะผู้ดูแลร้าน</h2>
         <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 18px;">
-          กรุณากรอกรหัสผู้ดูแล (ID &amp; Password) เพื่อดูข้อมูลยอดขาย ออเดอร์จริง และสถิติผู้เข้าชมเว็บไซต์
+          หน้า Live Measurement Dashboard สามารถเข้าถึงได้เฉพาะบัญชี Google เจ้าของร้านเท่านั้น
         </p>
-
-        <form id="admin-login-form" style="text-align: left;">
-          <div class="form-group">
-            <label for="admin-id-input">Admin ID</label>
-            <input type="text" id="admin-id-input" placeholder="กรอก ID ผู้ดูแล" autocomplete="username" required />
-          </div>
-          <div class="form-group">
-            <label for="admin-pass-input">Password</label>
-            <input type="password" id="admin-pass-input" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required />
-          </div>
-          <div id="admin-login-error" style="display: none; color: #be123c; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 8px 12px; font-size: 0.84rem; margin-bottom: 12px;"></div>
-          <button type="submit" class="btn-primary" style="width: 100%;">🔓 เข้าสู่ระบบ Dashboard</button>
-        </form>
+        <button type="button" class="btn-primary" id="admin-gate-google-btn" style="width: 100%;">
+          เข้าสู่ระบบด้วยบัญชีเจ้าของร้าน
+        </button>
       </div>
 
       <!-- Unlocked Dashboard Content -->
@@ -522,41 +532,87 @@ Bangkok 10330, Thailand
         <div id="live-dashboard">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
-              <span class="section-kicker">Admin Analytics · Live Storefront</span>
+              <span class="section-kicker">Firebase Cloud · Live Storefront Analytics</span>
               <h2 style="font-size: 1.35rem; color: var(--ink-strong); margin-top: 4px;">📊 Live Measurement Dashboard (วัดผลยอดขาย ออเดอร์จริง &amp; ผู้เข้าชมเว็บไซต์)</h2>
-              <p style="font-size: 0.86rem; color: var(--muted);">ตัวเลขจะอัปเดตอัตโนมัติทันทีเมื่อมีผู้เข้าชมเว็บไซต์หรือมีลูกค้ากดสั่งซื้อสินค้าจริง</p>
+              <p style="font-size: 0.86rem; color: var(--muted);">ข้อมูลออเดอร์ สลิปโอนเงิน และผู้เข้าชมซิงค์แบบเรียลไทม์ผ่าน Firebase Firestore (fridaylabel-3eb75)</p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="btn-outline-sm" id="open-cloud-config-btn">☁️ ตั้งค่า Google Sheets Webhook</button>
-              <button type="button" class="btn-outline-sm" id="admin-logout-btn">🔒 ล็อกเอาท์</button>
+              <button type="button" class="btn-outline-sm" id="open-cloud-config-btn">☁️ Webhook เสริม</button>
+              <button type="button" class="btn-outline-sm" id="admin-logout-btn">🔒 Logout</button>
             </div>
           </div>
 
-          <div class="kpi-grid" id="dashboard-kpis"></div>
-          <div class="dash-charts" id="dashboard-charts"></div>
+          <div id="firestore-rules-alert" class="firebase-auth-status" style="display: none; margin-top: 12px;"></div>
 
-          <!-- Dated Orders & Payment Slips Explorer (Day / Month / Year) -->
-          <div class="admin-slips-section" id="admin-slips-section">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-              <div>
-                <h3 style="font-size: 1.1rem; color: var(--ink-strong);">🧾 คลังสลิปโอนเงินและรายการสั่งซื้อ (แยกตามวัน / เดือน / ปี)</h3>
-                <p style="font-size: 0.82rem; color: var(--muted);">คลิกที่รูปสลิปเพื่อดูขนาดเต็ม พร้อมตรวจสอบข้อมูลผู้รับ ขนส่ง และหมุด Google Map</p>
+          <!-- Dashboard Sub-Tabs -->
+          <div class="dash-subtabs" role="tablist" aria-label="เมนูย่อยแดชบอร์ด">
+            <button type="button" class="dash-tab-btn active" data-dash-tab="overview">📊 ภาพรวม &amp; คลังสลิป</button>
+            <button type="button" class="dash-tab-btn" data-dash-tab="inventory">📦 จัดการสินค้า &amp; สต็อก <span class="inv-low-badge" id="dash-low-badge" style="display:none;">0</span></button>
+          </div>
+
+          <!-- Dash Tab 1: Overview & Slip Explorer -->
+          <div id="dash-panel-overview" class="dash-tab-panel active">
+            <div class="kpi-grid" id="dashboard-kpis"></div>
+            <div id="dash-low-stock-card" class="low-stock-alert-card"></div>
+            <div class="dash-charts" id="dashboard-charts"></div>
+
+            <!-- Dated Orders & Payment Slips Explorer (Day / Month / Year) -->
+            <div class="admin-slips-section" id="admin-slips-section">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div>
+                  <h3 style="font-size: 1.1rem; color: var(--ink-strong);">🧾 คลังสลิปโอนเงินและรายการสั่งซื้อ (แยกตามวัน / เดือน / ปี)</h3>
+                  <p style="font-size: 0.82rem; color: var(--muted);">คลิกที่รูปสลิปเพื่อดูขนาดเต็ม พร้อมตรวจสอบข้อมูลผู้รับ ขนส่ง และหมุด Google Map</p>
+                </div>
+                <button type="button" class="btn-outline-sm" id="slip-filter-reset">รีเซ็ตตัวกรอง</button>
               </div>
-              <button type="button" class="btn-outline-sm" id="slip-filter-reset">รีเซ็ตตัวกรอง</button>
+
+              <div class="slips-filter-bar">
+                <select id="slip-filter-year" aria-label="กรองตามปี"></select>
+                <select id="slip-filter-month" aria-label="กรองตามเดือน"></select>
+                <select id="slip-filter-day" aria-label="กรองตามวัน"></select>
+                <select id="slip-filter-carrier" aria-label="กรองตามขนส่ง">
+                  <option value="all">ทุกขนส่ง (Kerry / Flash)</option>
+                  <option value="Kerry Express">Kerry Express</option>
+                  <option value="Flash Express">Flash Express</option>
+                </select>
+                <select id="slip-filter-status" aria-label="กรองตามสถานะออเดอร์">
+                  <option value="all">ทุกสถานะ</option>
+                  <option value="รอตรวจสลิป">รอตรวจสลิป</option>
+                  <option value="ยืนยันแล้ว / รอแพ็ก">ยืนยันแล้ว / รอแพ็ก</option>
+                  <option value="จัดส่งแล้ว">จัดส่งแล้ว</option>
+                </select>
+              </div>
+
+              <div id="admin-slips-container"></div>
+            </div>
+          </div>
+
+          <!-- Dash Tab 2: Product & Size-Stock Management (Firestore) -->
+          <div id="dash-panel-inventory" class="dash-tab-panel" style="display: none;">
+            <div class="inv-toolbar">
+              <div>
+                <h3 style="font-size: 1.1rem; color: var(--ink-strong);">📦 จัดการสินค้า &amp; สต็อกแยกตามไซส์ (Firebase Firestore)</h3>
+                <p style="font-size: 0.82rem; color: var(--muted);">เพิ่มสินค้าใหม่ แก้ไขราคา ปิดการขายชั่วคราว และปรับจำนวนสต็อกรายไซส์ได้ทันที (เตือนอัตโนมัติเมื่อเหลือ ≤ 2 ชิ้น)</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-outline-sm" id="inv-seed-cloud-btn">☁️ ซิงค์แค็ตตาล็อกขึ้น Firestore</button>
+                <button type="button" class="btn-primary" id="inv-add-product-btn" style="padding: 9px 16px; font-size: 0.86rem;">+ เพิ่มสินค้าใหม่</button>
+              </div>
             </div>
 
-            <div class="slips-filter-bar">
-              <select id="slip-filter-year" aria-label="กรองตามปี"></select>
-              <select id="slip-filter-month" aria-label="กรองตามเดือน"></select>
-              <select id="slip-filter-day" aria-label="กรองตามวัน"></select>
-              <select id="slip-filter-carrier" aria-label="กรองตามขนส่ง">
-                <option value="all">ทุกขนส่ง (Kerry / Flash)</option>
-                <option value="Kerry Express">Kerry Express</option>
-                <option value="Flash Express">Flash Express</option>
+            <div class="slips-filter-bar" style="margin-top: 12px;">
+              <input type="search" id="inv-search-input" class="search-input" placeholder="ค้นหาชื่อสินค้า หรือหมวดหมู่..." style="min-width: 220px;" />
+              <select id="inv-filter-cat" aria-label="กรองหมวดหมู่สต็อก">
+                <option value="all">ทุกหมวดหมู่</option>
+                <option value="boys">Boys (เด็กผู้ชาย)</option>
+                <option value="girls">Girls (เด็กผู้หญิง)</option>
+                <option value="unisex">Unisex (แว่น/หมวก)</option>
+                <option value="low">⚠️ ใกล้หมด (≤ 2 ชิ้น)</option>
+                <option value="paused">🔒 ปิดการขายอยู่</option>
               </select>
             </div>
 
-            <div id="admin-slips-container"></div>
+            <div id="admin-inventory-list" class="inv-admin-list"></div>
           </div>
         </div>
       </div>
@@ -670,7 +726,7 @@ Bangkok 10330, Thailand
   <div class="toast" id="toast-box"></div>
 
   <!-- Mobile App-Style Bottom Navigation Bar (Visible <= 860px only) -->
-  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ">
+  <nav class="mobile-bottom-nav mobile-nav-4cols" id="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ">
     <button type="button" class="mnav-btn active" data-nav-page="home">
       <span class="mnav-icon">🏠</span>
       <span class="mnav-label">หน้าแรก</span>
@@ -687,15 +743,18 @@ Bangkok 10330, Thailand
       <span class="mnav-icon">🛒<span class="mnav-badge" id="mobile-nav-cart-count">0</span></span>
       <span class="mnav-label">ตะกร้า</span>
     </button>
-    <button type="button" class="mnav-btn" data-nav-page="dashboard">
+    <button type="button" class="mnav-btn admin-only-nav" data-nav-page="dashboard" style="display: none;">
       <span class="mnav-icon">🔒</span>
       <span class="mnav-label">Admin</span>
     </button>
   </nav>
 
+  <!-- Dedicated A6 (105mm x 148mm) Print Mount -->
+  <div id="a6-print-root" aria-hidden="true"></div>
+
   <script src="./app.js"></script>
 
-  <!-- Firebase Authentication (CDN Modular SDK v10+) -->
+  <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
@@ -707,6 +766,21 @@ Bangkok 10330, Thailand
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      getDoc,
+      getDocs,
+      onSnapshot,
+      query,
+      orderBy,
+      where,
+      limit,
+      increment,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAjUfEdmIKIpSLOHy92WvenlxY1Bm3ZDcs",
@@ -718,12 +792,23 @@ Bangkok 10330, Thailand
       measurementId: "G-ZXG60RRJF3"
     };
 
+    const ADMIN_OWNER_EMAIL = "propolovexyz@gmail.com";
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    const db = getFirestore(app);
     auth.useDeviceLanguage();
 
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
+
+    let adminOrdersUnsubscribe = null;
+    let customerOrdersUnsubscribe = null;
+    let productsUnsubscribe = null;
+    let siteMetricsUnsubscribe = null;
+
+    function isOwnerEmail(user) {
+      return (user?.email || "").trim().toLowerCase() === ADMIN_OWNER_EMAIL;
+    }
 
     function setAuthError(msg) {
       const box = document.getElementById("firebase-auth-status");
@@ -797,6 +882,8 @@ Bangkok 10330, Thailand
 
     async function signOutUser() {
       try {
+        unsubscribeAdminOrders();
+        unsubscribeCustomerOrders();
         await signOut(auth);
         if (typeof window.showToast === "function") {
           window.showToast("ออกจากระบบบัญชี Google แล้ว");
@@ -808,10 +895,274 @@ Bangkok 10330, Thailand
       }
     }
 
+    function updateCloudState(state, errMsg = "") {
+      if (typeof window.handleFirebaseCloudStatus === "function") {
+        window.handleFirebaseCloudStatus(state, errMsg);
+      }
+    }
+
+    async function trackSiteVisitInFirestore(isNewVisitor) {
+      const siteRef = doc(db, "analytics", "site");
+      try {
+        const updateData = {
+          pageviews: increment(1),
+          updatedAt: serverTimestamp()
+        };
+        if (isNewVisitor) {
+          updateData.visitors = increment(1);
+        }
+        await setDoc(siteRef, updateData, { merge: true });
+        updateCloudState("connected");
+      } catch (err) {
+        const code = err?.code || "";
+        console.warn("Firestore visitor tracking error:", code, err?.message);
+        updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code);
+      }
+    }
+
+    function subscribeSiteMetrics() {
+      if (siteMetricsUnsubscribe) return;
+      const siteRef = doc(db, "analytics", "site");
+      siteMetricsUnsubscribe = onSnapshot(
+        siteRef,
+        (snap) => {
+          updateCloudState("connected");
+          if (snap.exists() && typeof window.handleFirebaseMetricsUpdate === "function") {
+            const data = snap.data() || {};
+            window.handleFirebaseMetricsUpdate({
+              visitors: Number(data.visitors || 0),
+              pageviews: Number(data.pageviews || 0)
+            });
+          }
+        },
+        (err) => {
+          const code = err?.code || "";
+          console.warn("Firestore metrics listener error:", code, err?.message);
+          updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code);
+        }
+      );
+    }
+
+    async function saveOrderToFirestore(orderPayload) {
+      const orderRef = doc(db, "orders", orderPayload.orderId);
+      const record = {
+        ...orderPayload,
+        uid: auth.currentUser?.uid || orderPayload.uid || "",
+        createdAt: serverTimestamp()
+      };
+      await setDoc(orderRef, record);
+      updateCloudState("connected");
+      return record;
+    }
+
+    async function updateOrderInFirestore(orderId, updates) {
+      if (!isOwnerEmail(auth.currentUser)) {
+        throw new Error("Admin permission required");
+      }
+      const orderRef = doc(db, "orders", orderId);
+      await setDoc(
+        orderRef,
+        {
+          ...updates,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+      updateCloudState("connected");
+    }
+
+    function unsubscribeCustomerOrders() {
+      if (customerOrdersUnsubscribe) {
+        customerOrdersUnsubscribe();
+        customerOrdersUnsubscribe = null;
+      }
+    }
+
+    function subscribeCustomerOrders() {
+      unsubscribeCustomerOrders();
+      if (!auth.currentUser?.uid) return;
+      const qRef = query(collection(db, "orders"), where("uid", "==", auth.currentUser.uid));
+      customerOrdersUnsubscribe = onSnapshot(
+        qRef,
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+          if (typeof window.handleFirebaseCustomerOrdersUpdate === "function") {
+            window.handleFirebaseCustomerOrdersUpdate(list);
+          }
+        },
+        (err) => {
+          console.warn("Firestore customer orders listener notice:", err?.code || err?.message);
+        }
+      );
+    }
+
+    function unsubscribeAdminOrders() {
+      if (adminOrdersUnsubscribe) {
+        adminOrdersUnsubscribe();
+        adminOrdersUnsubscribe = null;
+      }
+    }
+
+    function subscribeAdminOrders() {
+      unsubscribeAdminOrders();
+      if (!isOwnerEmail(auth.currentUser)) {
+        return;
+      }
+      const ordersQuery = query(collection(db, "orders"), orderBy("timestamp", "asc"));
+      adminOrdersUnsubscribe = onSnapshot(
+        ordersQuery,
+        (snapshot) => {
+          updateCloudState("connected");
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          if (typeof window.handleFirebaseOrdersUpdate === "function") {
+            window.handleFirebaseOrdersUpdate(list);
+          }
+        },
+        (err) => {
+          const code = err?.code || "";
+          console.warn("Firestore admin orders listener error:", code, err?.message);
+          updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code);
+        }
+      );
+    }
+
+    async function findOrderInFirestore(rawQuery) {
+      const clean = (rawQuery || "").trim();
+      if (!clean) return null;
+      try {
+        if (/^fl-/i.test(clean)) {
+          const snap = await getDoc(doc(db, "orders", clean.toUpperCase()));
+          if (snap.exists()) return snap.data();
+        }
+        if (auth.currentUser) {
+          const qRef = isOwnerEmail(auth.currentUser)
+            ? query(collection(db, "orders"), orderBy("timestamp", "desc"), limit(100))
+            : query(collection(db, "orders"), where("uid", "==", auth.currentUser.uid), limit(50));
+          const snaps = await getDocs(qRef);
+          const lower = clean.toLowerCase();
+          let matched = null;
+          snaps.forEach((docSnap) => {
+            const o = docSnap.data();
+            if (
+              (o.orderId && o.orderId.toLowerCase().includes(lower)) ||
+              (o.contact && o.contact.toLowerCase().includes(lower))
+            ) {
+              matched = o;
+            }
+          });
+          if (matched) return matched;
+        }
+      } catch (err) {
+        console.warn("Firestore order lookup notice:", err?.code || err?.message);
+      }
+      return null;
+    }
+
+    function subscribeProducts() {
+      if (productsUnsubscribe) return;
+      productsUnsubscribe = onSnapshot(
+        collection(db, "products"),
+        (snapshot) => {
+          updateCloudState("connected");
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push({ id: docSnap.data().id ?? docSnap.id, ...docSnap.data() });
+          });
+          if (typeof window.handleFirebaseProductsUpdate === "function") {
+            window.handleFirebaseProductsUpdate(list);
+          }
+        },
+        (err) => {
+          console.warn("Firestore products listener notice:", err?.code || err?.message);
+        }
+      );
+    }
+
+    async function saveProductToFirestore(productData) {
+      if (!isOwnerEmail(auth.currentUser)) {
+        throw new Error("Admin permission required");
+      }
+      const docId = String(productData.id);
+      const cleanRecord = {
+        ...productData,
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, "products", docId), cleanRecord, { merge: true });
+      updateCloudState("connected");
+      return cleanRecord;
+    }
+
+    async function seedProductsToFirestore(productList) {
+      if (!isOwnerEmail(auth.currentUser)) {
+        throw new Error("Admin permission required");
+      }
+      for (const p of productList) {
+        const docId = String(p.id);
+        await setDoc(doc(db, "products", docId), { ...p, updatedAt: serverTimestamp() }, { merge: true });
+      }
+      updateCloudState("connected");
+    }
+
+    async function updateProductStockOnOrder(itemDetails, allProducts) {
+      try {
+        const qtyMap = {};
+        (itemDetails || []).forEach((it) => {
+          const key = `${it.id}:::${it.size}`;
+          qtyMap[key] = (qtyMap[key] || 0) + Number(it.qty || 1);
+        });
+        const touchedIds = new Set((itemDetails || []).map((it) => String(it.id)));
+        for (const pidStr of touchedIds) {
+          const prod = (allProducts || []).find((p) => String(p.id) === pidStr);
+          if (!prod) continue;
+          const nextStock = { ...(prod.sizeStock || {}) };
+          (prod.sizes || []).forEach((sz) => {
+            const base = Number(nextStock[sz] ?? 10);
+            const bought = Number(qtyMap[`${pidStr}:::${sz}`] || 0);
+            nextStock[sz] = Math.max(0, base - bought);
+          });
+          await setDoc(
+            doc(db, "products", pidStr),
+            { ...prod, sizeStock: nextStock, updatedAt: serverTimestamp() },
+            { merge: true }
+          );
+        }
+      } catch (err) {
+        console.warn("Firestore stock deduction notice:", err?.code || err?.message);
+      }
+    }
+
     window.fridayFirebaseAuth = {
       signInWithGoogle,
       signOutUser
     };
+
+    window.fridayFirebaseDb = {
+      trackSiteVisit: trackSiteVisitInFirestore,
+      saveOrder: saveOrderToFirestore,
+      updateOrder: updateOrderInFirestore,
+      saveProduct: saveProductToFirestore,
+      seedProducts: seedProductsToFirestore,
+      updateProductStockOnOrder,
+      subscribeAdminOrders,
+      unsubscribeAdminOrders,
+      subscribeCustomerOrders,
+      unsubscribeCustomerOrders,
+      findOrder: findOrderInFirestore
+    };
+
+    // Start live visitor & catalog sync immediately on module load
+    subscribeSiteMetrics();
+    subscribeProducts();
+    if (typeof window.onFridayFirebaseReady === "function") {
+      window.onFridayFirebaseReady();
+    }
 
     getRedirectResult(auth)
       .then((result) => {
@@ -828,6 +1179,16 @@ Bangkok 10330, Thailand
     let initialAuthResolved = false;
     onAuthStateChanged(auth, (user) => {
       const mapped = mapFirebaseUser(user);
+      if (user) {
+        subscribeCustomerOrders();
+      } else {
+        unsubscribeCustomerOrders();
+      }
+      if (isOwnerEmail(user)) {
+        subscribeAdminOrders();
+      } else {
+        unsubscribeAdminOrders();
+      }
       if (typeof window.handleFirebaseAuthUser === "function") {
         window.handleFirebaseAuthUser(mapped, { isInitialResolution: !initialAuthResolved });
       }
