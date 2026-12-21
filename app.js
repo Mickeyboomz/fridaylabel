@@ -476,6 +476,22 @@ function mergeOrdersLists(prevList, nextList) {
   );
 }
 
+function removeOrderFromCache(targetDocId, targetOrderId) {
+  try {
+    const cur = loadOrdersCache();
+    const filtered = cur.filter(
+      (o) =>
+        !(
+          (targetDocId && (String(o.docId || "") === targetDocId || String(o.id || "") === targetDocId)) ||
+          (targetOrderId && String(o.orderId || "") === targetOrderId)
+        )
+    );
+    localStorage.setItem(FL_ORDERS_CACHE_KEY, JSON.stringify(filtered));
+  } catch (err) {
+    console.warn("Unable to remove order from fl_orders_cache:", err?.message || err);
+  }
+}
+
 function saveOrdersCache(ordersList) {
   if (!Array.isArray(ordersList) || ordersList.length === 0) return;
   const mergedList = mergeOrdersLists(loadOrdersCache(), ordersList);
@@ -950,6 +966,12 @@ function navigateTo(pageId, scrollTarget = null, updateHash = true) {
     if (window.location.hash === "#dashboard" || window.location.hash === "#live-dashboard") {
       history.replaceState(null, "", "#home");
     }
+  }
+  if (document.getElementById("ai-chat-window")?.classList.contains("open")) {
+    document.getElementById("ai-chat-window")?.classList.remove("open");
+    document.documentElement.classList.remove("chat-modal-open");
+    document.body.classList.remove("chat-modal-open");
+    document.getElementById("mobile-nav-chat")?.classList.remove("active");
   }
   document.querySelectorAll(".page-view").forEach((view) => {
     view.classList.toggle("active", view.dataset.page === targetPage);
@@ -1437,6 +1459,7 @@ function renderQRPattern(amount) {
 
 // Drawer open / close
 function openDrawer() {
+  if (typeof closeAiChat === "function") closeAiChat();
   document.getElementById("cart-drawer").classList.add("open");
   document.getElementById("drawer-backdrop").classList.add("open");
 }
@@ -1753,6 +1776,76 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
   }
 }
 
+async function deleteOrderRecord(orderId, opts = {}) {
+  if (!isAdminAuthenticated()) {
+    const authErr = "กรุณาเข้าสู่ระบบบัญชีผู้ดูแลร้าน (propolovexyz@gmail.com) ก่อนดำเนินการ";
+    console.error("Admin auth guard blocked deleteOrderRecord:", authErr);
+    showToast(authErr);
+    return;
+  }
+
+  const existingOrder = findStoredOrder(opts.docId, orderId);
+  const targetDocId = String(opts.docId || existingOrder?.docId || existingOrder?.id || existingOrder?.orderId || orderId || "").trim();
+  const targetOrderId = String(existingOrder?.orderId || orderId || targetDocId || "").trim();
+
+  if (!targetDocId && !targetOrderId) {
+    console.error("Missing order identifiers in deleteOrderRecord:", { orderId, opts });
+    showToast("ไม่พบรหัสออเดอร์สำหรับลบ");
+    return;
+  }
+
+  const confirmed = window.confirm(`ต้องการลบออเดอร์ ${targetOrderId} ออกจากระบบถาวรหรือไม่?`);
+  if (!confirmed) return;
+
+  const btn = opts.triggerBtn || null;
+  const origBtnText = btn ? btn.textContent : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "กำลังลบ...";
+  }
+
+  try {
+    if (window.fridayFirebaseDb?.deleteOrder) {
+      await Promise.race([
+        window.fridayFirebaseDb.deleteOrder(targetDocId, { orderId: targetOrderId }),
+        new Promise((_, rej) =>
+          setTimeout(() => rej(new Error("การเชื่อมต่อ Firestore ใช้เวลานานเกินกำหนด (Timeout 12s)")), 12000)
+        )
+      ]);
+    }
+
+    const matchesOrder = (o) =>
+      (targetDocId && (String(o.docId || "") === targetDocId || String(o.id || "") === targetDocId)) ||
+      (targetOrderId && String(o.orderId || "") === targetOrderId);
+
+    cloudOrders = cloudOrders.filter((o) => !matchesOrder(o));
+    hasCloudOrdersSnapshot = true;
+    removeOrderFromCache(targetDocId, targetOrderId);
+
+    try {
+      const localList = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
+      const nextLocal = localList.filter((o) => !matchesOrder(o));
+      localStorage.setItem("friday_label_orders", JSON.stringify(nextLocal));
+    } catch {}
+
+    renderDashboard();
+    renderCustomerOrderHistory();
+    showToast(`ลบออเดอร์ ${targetOrderId} ออกจากระบบถาวรเรียบร้อยแล้ว`);
+  } catch (err) {
+    console.error(err?.code || "unknown", err?.message || err, { targetDocId, targetOrderId });
+    const errMsg = err?.message || err?.code || String(err || "Unknown Firestore error");
+    showToast(`ลบออเดอร์ใน Firestore ไม่สำเร็จ: ${errMsg}`);
+    if (typeof window.alert === "function") {
+      window.alert(`ลบออเดอร์ ${targetOrderId} บน Firestore ไม่สำเร็จ\nสาเหตุ: ${errMsg}`);
+    }
+  } finally {
+    if (btn && btn.isConnected) {
+      btn.disabled = false;
+      btn.textContent = origBtnText;
+    }
+  }
+}
+
 function buildA6ShippingLabelHtml(order) {
   const fullAddr = order.houseAddress
     ? `${order.houseAddress} แขวง/ตำบล ${order.subdistrict || "-"} เขต/อำเภอ ${order.district || "-"} จ.${order.province || "-"} ${order.zipcode || ""}`
@@ -2038,6 +2131,7 @@ function renderAdminSlips() {
                 <div class="slip-status-actions" role="group" aria-label="จัดการสถานะออเดอร์">
                   <button type="button" class="slip-status-btn btn-confirm-pack ${curStatus === "ยืนยันแล้ว (รอแพ็ก)" ? "active" : ""}" data-confirm-pack="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ยืนยันสลิป / รอแพ็ก</button>
                   <button type="button" class="slip-status-btn btn-cancel-slip ${curStatus === "ยกเลิก / สลิปไม่ถูกต้อง" ? "active" : ""}" data-cancel-order="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ยกเลิก / สลิปไม่ถูกต้อง</button>
+                  <button type="button" class="slip-status-btn btn-delete-order" data-delete-order="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ลบออเดอร์</button>
                 </div>
 
                 <div class="slip-tracking-row">
@@ -2115,6 +2209,13 @@ document.getElementById("admin-slips-container")?.addEventListener("click", asyn
         { status: "ยกเลิก / สลิปไม่ถูกต้อง" },
         { restoreStock: true, docId, triggerBtn: cancelBtn }
       );
+      return;
+    }
+    const deleteBtn = e.target.closest("[data-delete-order]");
+    if (deleteBtn) {
+      const oid = deleteBtn.dataset.deleteOrder;
+      const docId = deleteBtn.dataset.docId || deleteBtn.closest(".slip-admin-card")?.dataset.docId || oid;
+      await deleteOrderRecord(oid, { docId, triggerBtn: deleteBtn });
       return;
     }
     const shipBtn = e.target.closest("[data-ship-tracking]");
@@ -2901,12 +3002,19 @@ function openProductModal(productId) {
 
   const renderQuickViewContent = () => {
     const curStock = getSizeStock(p, chosenSize);
-    const stockNoteText =
-      curStock <= 0
-        ? `ไซซ์ ${escapeHtml(chosenSize)}: สินค้าหมดชั่วคราว`
-        : curStock <= 2
-          ? `ไซซ์ ${escapeHtml(chosenSize)}: เหลือเพียง ${curStock} ชิ้น`
-          : `ไซซ์ ${escapeHtml(chosenSize)}: พร้อมจัดส่ง (${curStock} ชิ้น)`;
+    let statusBadgeHtml = `<span class="qv-badge qv-badge-ok">IN STOCK</span>`;
+    let stockSummaryText = `ไซซ์ ${escapeHtml(chosenSize)} · พร้อมจัดส่ง (${curStock} ชิ้นในสต็อก)`;
+    let stockColor = "var(--muted)";
+
+    if (curStock <= 0) {
+      statusBadgeHtml = `<span class="qv-badge qv-badge-soldout">SOLD OUT</span>`;
+      stockSummaryText = `ไซซ์ ${escapeHtml(chosenSize)} · สินค้าหมดชั่วคราว (0 ชิ้น)`;
+      stockColor = "#6E6E73";
+    } else if (curStock < 2) {
+      statusBadgeHtml = `<span class="qv-badge qv-badge-low">LOW STOCK</span>`;
+      stockSummaryText = `ไซซ์ ${escapeHtml(chosenSize)} · เหลือน้อยกว่า 2 ชิ้น (เหลือเพียง ${curStock} ชิ้น)`;
+      stockColor = "var(--dusty-rose-text)";
+    }
 
     openModal(`
       <div class="qv-shell">
@@ -2922,21 +3030,33 @@ function openProductModal(productId) {
             <h3 class="qv-title">${escapeHtml(p.name)}</h3>
             <div class="qv-price">${formatBaht(p.price)}</div>
             <p class="qv-desc">${escapeHtml(p.desc)}</p>
-            <div class="qv-fabric"><strong>เนื้อผ้าและวัสดุ:</strong> ${escapeHtml(p.fabric)} · อ่อนโยนต่อผิวเด็ก</div>
+            <div class="qv-fabric">
+              <div><strong>Fabric &amp; Care · เนื้อผ้าและการดูแลรักษา:</strong> ${escapeHtml(p.fabric)}</div>
+              <div class="qv-fabric-care">ซักมือหรือซักโหมดถนอมผ้าในน้ำเย็น หลีกเลี่ยงการอบความร้อนและสารฟอกขาว เพื่อรักษาเนื้อผ้าและโลโก้ปัก Friday Label</div>
+            </div>
             <div style="margin-bottom: 14px;">
-              <label>เลือกไซซ์:</label>
+              <label>เลือกไซซ์ (2–11 ปี · สต็อกจริงจากระบบ):</label>
               <div class="size-picker" id="modal-size-picker">
                 ${p.sizes
                   .map((sz) => {
                     const st = getSizeStock(p, sz);
-                    return `<button type="button" class="size-chip ${sz === chosenSize ? "selected" : ""} ${st <= 0 ? "out-of-stock" : ""}" data-msize="${escapeHtml(sz)}">${escapeHtml(sz)}${st <= 0 ? " (หมด)" : ""}</button>`;
+                    let chipTag = "";
+                    if (st <= 0) {
+                      chipTag = `<span class="qv-chip-tag is-soldout">SOLD OUT</span>`;
+                    } else if (st < 2) {
+                      chipTag = `<span class="qv-chip-tag is-low">LOW STOCK</span>`;
+                    }
+                    return `<button type="button" class="size-chip ${sz === chosenSize ? "selected" : ""} ${st <= 0 ? "out-of-stock" : ""}" data-msize="${escapeHtml(sz)}">${escapeHtml(sz)}${chipTag}</button>`;
                   })
                   .join("")}
               </div>
-              <div id="qv-stock-status" style="margin-top: 6px; font-size: 0.78rem; color: ${curStock <= 0 ? "#991b1b" : "var(--muted)"};">${stockNoteText}</div>
+              <div id="qv-stock-status" class="qv-stock-row" style="color: ${stockColor};">
+                ${statusBadgeHtml}
+                <span>${stockSummaryText}</span>
+              </div>
             </div>
             <button type="button" class="btn-primary" id="modal-add-btn" style="width: 100%;" ${curStock <= 0 ? "disabled" : ""}>
-              ${curStock <= 0 ? "สินค้าหมดชั่วคราว" : "เพิ่มลงตะกร้า"}
+              ${curStock <= 0 ? "SOLD OUT · สินค้าหมดชั่วคราว" : "เพิ่มลงตะกร้า"}
             </button>
           </div>
         </div>
@@ -3100,11 +3220,17 @@ const aiInput = document.getElementById("ai-chat-input");
 
 function openAiChat() {
   aiWindow.classList.add("open");
+  document.documentElement.classList.add("chat-modal-open");
+  document.body.classList.add("chat-modal-open");
+  document.getElementById("mobile-nav-chat")?.classList.add("active");
   aiInput.focus();
 }
 
 function closeAiChat() {
   aiWindow.classList.remove("open");
+  document.documentElement.classList.remove("chat-modal-open");
+  document.body.classList.remove("chat-modal-open");
+  document.getElementById("mobile-nav-chat")?.classList.remove("active");
 }
 
 document.getElementById("ai-chat-launcher").addEventListener("click", () => {

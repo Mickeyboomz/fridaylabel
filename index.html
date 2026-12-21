@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261221-7" />
+  <link rel="stylesheet" href="./style.css?v=20261221-8" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -594,7 +594,7 @@ Bangkok 10330, Thailand
           <span>สอบถามข้อมูลสินค้า ไซซ์ และสาขาสยามพารากอน</span>
         </div>
       </div>
-      <button type="button" class="btn-outline-sm" id="ai-chat-close" style="padding: 5px 10px;">&times;</button>
+      <button type="button" class="btn-outline-sm ai-chat-close-btn" id="ai-chat-close">&times;</button>
     </div>
 
     <div class="ai-messages" id="ai-messages"></div>
@@ -639,7 +639,7 @@ Bangkok 10330, Thailand
   <!-- Dedicated A6 (105mm x 148mm) Print Mount -->
   <div id="a6-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js?v=20261221-7"></script>
+  <script src="./app.js?v=20261221-8"></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -659,6 +659,7 @@ Bangkok 10330, Thailand
       doc,
       setDoc,
       updateDoc,
+      deleteDoc,
       getDoc,
       getDocs,
       onSnapshot,
@@ -920,6 +921,36 @@ Bangkok 10330, Thailand
             throw fallbackErr;
           }
         }
+        console.error(err?.code || "unknown", err?.message || err);
+        throw err;
+      }
+    }
+
+    async function deleteOrderInFirestore(docIdOrOrderId, meta = {}) {
+      if (!isOwnerEmail(auth.currentUser)) {
+        throw new Error("Admin permission required (propolovexyz@gmail.com)");
+      }
+      const primaryId = String(docIdOrOrderId || meta?.orderId || "").trim();
+      const lookupOrderId = String(meta?.orderId || docIdOrOrderId || "").trim();
+      if (!primaryId && !lookupOrderId) {
+        throw new Error("Missing Firestore document ID / orderId for deletion");
+      }
+
+      try {
+        if (primaryId) {
+          await deleteDoc(doc(db, "orders", primaryId));
+        }
+        // Clean up any matching order document if doc.id differed from orderId
+        if (lookupOrderId && lookupOrderId !== primaryId) {
+          const qRef = query(collection(db, "orders"), where("orderId", "==", lookupOrderId));
+          const snaps = await getDocs(qRef);
+          for (const d of snaps.docs) {
+            await deleteDoc(d.ref);
+          }
+        }
+        updateCloudState("connected", "", "orders");
+        return { deletedDocId: primaryId };
+      } catch (err) {
         console.error(err?.code || "unknown", err?.message || err);
         throw err;
       }
@@ -1195,6 +1226,7 @@ Bangkok 10330, Thailand
       trackSiteVisit: trackSiteVisitInFirestore,
       saveOrder: saveOrderToFirestore,
       updateOrder: updateOrderInFirestore,
+      deleteOrder: deleteOrderInFirestore,
       saveProduct: saveProductToFirestore,
       seedProducts: seedProductsToFirestore,
       updateProductStockOnOrder,
