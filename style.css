@@ -1764,6 +1764,45 @@ nav a.active {
   background: #e2e8f0;
 }
 
+.btn-firebase-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.94rem;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(100, 116, 139, 0.14);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.btn-firebase-google:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #93c5fd;
+  box-shadow: 0 12px 26px rgba(96, 165, 250, 0.22);
+}
+.btn-firebase-google:disabled {
+  cursor: wait;
+}
+
+.firebase-auth-status {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #be123c;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
 /* --- Checkout Login Gate & Form Upgrades --- */
 .checkout-login-gate {
   max-width: 560px;

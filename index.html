@@ -600,49 +600,30 @@ Bangkok 10330, Thailand
     <div class="modal-card" id="app-modal-content"></div>
   </div>
 
-  <!-- Google Sign-In Entry / Checkout Modal -->
+  <!-- Google Sign-In Modal (Firebase Authentication) -->
   <div class="modal-backdrop" id="google-login-modal">
     <div class="google-modal-card" id="google-login-card">
       <button type="button" class="btn-outline-sm" id="google-modal-close" style="position: absolute; top: 14px; right: 14px; padding: 4px 10px;">✕</button>
       <img src="./assets/logo.png" alt="Friday Label Logo" style="width: 58px; height: 58px; border-radius: 16px; display: block; margin: 0 auto 10px;" />
       <div class="google-brand-row">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
-        <span>Sign in with Google</span>
+        <span>Sign in with Google · Firebase Auth</span>
       </div>
       <h3 style="font-size: 1.25rem; color: var(--ink-strong); margin-bottom: 6px;">เข้าสู่ระบบเว็บไซต์ Friday Label</h3>
-      <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;">
+      <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 16px;">
         ล็อกอินด้วยบัญชี Google เพื่อเลือกช้อปปิ้ง บันทึกตะกร้า และสั่งซื้อสินค้าได้ทันที
       </p>
 
-      <div id="gsi-button-container" style="display: flex; justify-content: center; margin-bottom: 8px;"></div>
+      <button type="button" class="btn-firebase-google" id="firebase-google-login-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
+        <span>เข้าสู่ระบบด้วยบัญชี Google</span>
+      </button>
 
-      <form id="google-login-form" style="text-align: left;">
-        <div class="form-group">
-          <label for="google-name-input">ชื่อบัญชี Google / ชื่อผู้ใช้งาน</label>
-          <input type="text" id="google-name-input" placeholder="เช่น คุณพิมพ์ชนก หรือ ชื่อเล่น" required />
-        </div>
-        <div class="form-group">
-          <label for="google-email-input">อีเมล Google (Gmail)</label>
-          <input type="email" id="google-email-input" placeholder="example@gmail.com" required />
-        </div>
-        <button type="submit" class="btn-primary" style="width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 8px;">
-          เข้าสู่ระบบด้วยบัญชี Google นี้
-        </button>
-      </form>
+      <div class="firebase-auth-status" id="firebase-auth-status" role="alert" style="display: none;"></div>
 
-      <div class="google-divider">หรือเลือกบัญชีด่วนเพื่อทดลองใช้งาน</div>
+      <div class="google-divider">หรือ</div>
 
-      <div class="google-account-presets">
-        <button type="button" class="google-preset-btn" data-gpreset-name="Pimchanok Wong" data-gpreset-email="pimchanok.shopper@gmail.com">
-          <span class="user-avatar">P</span>
-          <div>
-            <strong style="display: block; font-size: 0.86rem; color: #0f172a;">Pimchanok Wong</strong>
-            <span style="font-size: 0.76rem; color: #64748b;">pimchanok.shopper@gmail.com</span>
-          </div>
-        </button>
-      </div>
-
-      <button type="button" class="btn-outline-sm" id="google-browse-guest-btn" style="width: 100%; margin-top: 4px;">
+      <button type="button" class="btn-outline-sm" id="google-browse-guest-btn" style="width: 100%; margin-top: 2px;">
         เข้าชมหน้าเว็บก่อน (ล็อกอินตอนสั่งซื้อ)
       </button>
     </div>
@@ -713,5 +694,145 @@ Bangkok 10330, Thailand
   </nav>
 
   <script src="./app.js"></script>
+
+  <!-- Firebase Authentication (CDN Modular SDK v10+) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAjUfEdmIKIpSLOHy92WvenlxY1Bm3ZDcs",
+      authDomain: "fridaylabel-3eb75.firebaseapp.com",
+      projectId: "fridaylabel-3eb75",
+      storageBucket: "fridaylabel-3eb75.firebasestorage.app",
+      messagingSenderId: "1077811598536",
+      appId: "1:1077811598536:web:9292c42565a690c36941fd",
+      measurementId: "G-ZXG60RRJF3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    auth.useDeviceLanguage();
+
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    function setAuthError(msg) {
+      const box = document.getElementById("firebase-auth-status");
+      if (!box) return;
+      if (!msg) {
+        box.style.display = "none";
+        box.textContent = "";
+      } else {
+        box.style.display = "block";
+        box.textContent = msg;
+      }
+    }
+
+    function setButtonBusy(busy) {
+      const modalBtn = document.getElementById("firebase-google-login-btn");
+      const navBtn = document.getElementById("google-signin-nav-btn");
+      const checkoutBtn = document.getElementById("checkout-google-login-btn");
+      [modalBtn, navBtn, checkoutBtn].forEach((btn) => {
+        if (!btn) return;
+        btn.disabled = busy;
+        btn.style.opacity = busy ? "0.7" : "";
+      });
+    }
+
+    function mapFirebaseUser(user) {
+      if (!user) return null;
+      return {
+        uid: user.uid,
+        name: user.displayName || user.email || "Google User",
+        email: user.email || "",
+        picture: user.photoURL || "",
+        loginMode: "firebase-google"
+      };
+    }
+
+    async function signInWithGoogle() {
+      setAuthError("");
+      setButtonBusy(true);
+      try {
+        const result = await signInWithPopup(auth, provider);
+        const mapped = mapFirebaseUser(result.user);
+        if (typeof window.handleFirebaseAuthUser === "function") {
+          window.handleFirebaseAuthUser(mapped, { fromLoginAction: true });
+        }
+      } catch (err) {
+        const code = err?.code || "";
+        if (code === "auth/popup-blocked") {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (redirErr) {
+            setAuthError(`ไม่สามารถเปิดหน้าต่างเข้าสู่ระบบได้ (${redirErr?.code || code})`);
+          }
+        } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          setAuthError("คุณปิดหน้าต่างล็อกอินก่อนเสร็จสิ้น สามารถกดปุ่มด้านบนเพื่อลองใหม่ได้ครับ");
+        } else if (code === "auth/unauthorized-domain") {
+          const host = window.location.hostname || window.location.protocol;
+          setAuthError(`โดเมน "${host}" ยังไม่ได้รับอนุญาตใน Firebase Console -> Authentication -> Settings -> Authorized domains`);
+        } else if (code === "auth/operation-not-supported-in-this-environment") {
+          setAuthError("เบราว์เซอร์ไม่รองรับ Google Login เมื่อเปิดผ่านไฟล์ในเครื่อง (file://) กรุณาเปิดผ่าน HTTPS (เช่น GitHub Pages) หรือ http://localhost");
+        } else {
+          setAuthError(`เข้าสู่ระบบไม่สำเร็จ: ${err?.message || code}`);
+        }
+        if (typeof window.openGoogleLoginModal === "function") {
+          window.openGoogleLoginModal();
+        }
+      } finally {
+        setButtonBusy(false);
+      }
+    }
+
+    async function signOutUser() {
+      try {
+        await signOut(auth);
+        if (typeof window.showToast === "function") {
+          window.showToast("ออกจากระบบบัญชี Google แล้ว");
+        }
+      } catch (err) {
+        if (typeof window.showToast === "function") {
+          window.showToast(`ออกจากระบบไม่สำเร็จ: ${err?.message || ""}`);
+        }
+      }
+    }
+
+    window.fridayFirebaseAuth = {
+      signInWithGoogle,
+      signOutUser
+    };
+
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user && typeof window.handleFirebaseAuthUser === "function") {
+          window.handleFirebaseAuthUser(mapFirebaseUser(result.user), { fromLoginAction: true });
+        }
+      })
+      .catch((err) => {
+        if (err?.code && err.code !== "auth/no-current-user") {
+          setAuthError(`เข้าสู่ระบบไม่สำเร็จ: ${err.message || err.code}`);
+        }
+      });
+
+    let initialAuthResolved = false;
+    onAuthStateChanged(auth, (user) => {
+      const mapped = mapFirebaseUser(user);
+      if (typeof window.handleFirebaseAuthUser === "function") {
+        window.handleFirebaseAuthUser(mapped, { isInitialResolution: !initialAuthResolved });
+      }
+      initialAuthResolved = true;
+    });
+  </script>
 </body>
 </html>

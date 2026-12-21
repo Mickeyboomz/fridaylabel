@@ -4,8 +4,6 @@
 // ============================================================================
 
 const DEFAULT_WEBHOOK_URL = "";
-// Optional: Put your real Google Cloud OAuth 2.0 Client ID when hosting on https:// or http://localhost
-const GOOGLE_CLIENT_ID = "";
 
 const THAI_MONTHS = [
   "",
@@ -313,27 +311,81 @@ let pendingSlipDataUrl = "";
 let pendingSlipFileName = "";
 
 // ============================================================================
-// GOOGLE ACCOUNT AUTHENTICATION (WORKS OFFLINE/FILE:// & OPTIONAL GIS OAUTH)
+// FIREBASE GOOGLE AUTHENTICATION STATE & UI SYNC
 // ============================================================================
+let currentGoogleUser = null;
+let firebaseAuthResolved = false;
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function getGoogleUser() {
-  try {
-    const raw = localStorage.getItem("friday_label_google_user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
+  return currentGoogleUser;
+}
+
+function renderAvatarHtml(user, sizePx = 26) {
+  const safeName = escapeHtml(user?.name || user?.email || "G");
+  const initial = (user?.name || user?.email || "G").trim().charAt(0).toUpperCase();
+  if (user?.picture) {
+    const safePic = escapeHtml(user.picture);
+    return `<img src="${safePic}" alt="${safeName}" referrerpolicy="no-referrer" onerror="this.remove();" style="width:${sizePx}px;height:${sizePx}px;" />`;
+  }
+  return escapeHtml(initial);
+}
+
+window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {}) {
+  currentGoogleUser = user || null;
+  firebaseAuthResolved = true;
+  if (user) {
+    localStorage.setItem("friday_label_google_dismissed", "1");
+    closeGoogleLoginModal();
+    if (meta.fromLoginAction) {
+      showToast(`เข้าสู่ระบบ Google (${user.name || user.email}) สำเร็จ!`);
+    }
+  } else {
+    const currentHash = window.location.hash.replace("#", "").trim();
+    if (
+      meta.isInitialResolution &&
+      !localStorage.getItem("friday_label_google_dismissed") &&
+      currentHash !== "checkout" &&
+      currentHash !== "dashboard"
+    ) {
+      setTimeout(openGoogleLoginModal, 350);
+    }
+  }
+  syncGoogleAuthUI();
+};
+
+function triggerFirebaseGoogleLogin() {
+  if (window.fridayFirebaseAuth?.signInWithGoogle) {
+    window.fridayFirebaseAuth.signInWithGoogle();
+  } else {
+    const box = document.getElementById("firebase-auth-status");
+    if (box) {
+      box.style.display = "block";
+      box.textContent =
+        window.location.protocol === "file:"
+          ? "ไม่สามารถเชื่อมต่อ Firebase Auth บน file:// ได้ กรุณาเปิดผ่าน HTTPS (เช่น GitHub Pages) หรือ http://localhost"
+          : "กำลังเชื่อมต่อ Firebase Authentication กรุณาลองอีกครั้งสักครู่ครับ";
+    }
+    openGoogleLoginModal();
   }
 }
 
-function setGoogleUser(user) {
-  localStorage.setItem("friday_label_google_user", JSON.stringify(user));
-  localStorage.setItem("friday_label_google_dismissed", "1");
-  syncGoogleAuthUI();
-}
-
 function logoutGoogleUser() {
-  localStorage.removeItem("friday_label_google_user");
-  syncGoogleAuthUI();
-  showToast("ออกจากระบบบัญชี Google แล้ว");
+  if (window.fridayFirebaseAuth?.signOutUser) {
+    window.fridayFirebaseAuth.signOutUser();
+  } else {
+    currentGoogleUser = null;
+    syncGoogleAuthUI();
+    showToast("ออกจากระบบบัญชี Google แล้ว");
+  }
 }
 
 function openGoogleLoginModal() {
@@ -341,6 +393,7 @@ function openGoogleLoginModal() {
   if (!modal) return;
   modal.classList.add("open");
 }
+window.openGoogleLoginModal = openGoogleLoginModal;
 
 function closeGoogleLoginModal() {
   const modal = document.getElementById("google-login-modal");
@@ -358,15 +411,14 @@ function syncGoogleAuthUI() {
 
   if (navArea) {
     if (user) {
-      const initial = (user.name || user.email || "G").trim().charAt(0).toUpperCase();
-      const avatarHtml = user.picture
-        ? `<img src="${user.picture}" alt="${user.name}" />`
-        : initial;
+      const safeName = escapeHtml(user.name || user.email || "Google User");
+      const safeEmail = escapeHtml(user.email || "");
+      const avatarHtml = renderAvatarHtml(user, 28);
       navArea.innerHTML = `
-        <div class="user-pill" title="${user.email}">
+        <div class="user-pill" title="${safeEmail}">
           <span class="user-avatar">${avatarHtml}</span>
-          <span class="user-name">${user.name}</span>
-          <button type="button" class="btn-logout-mini" id="google-logout-nav-btn">ออก</button>
+          <span class="user-name">${safeName}</span>
+          <button type="button" class="btn-logout-mini" id="google-logout-nav-btn">Logout</button>
         </div>
       `;
       document.getElementById("google-logout-nav-btn")?.addEventListener("click", logoutGoogleUser);
@@ -377,7 +429,7 @@ function syncGoogleAuthUI() {
           <span>เข้าสู่ระบบ Google</span>
         </button>
       `;
-      document.getElementById("google-signin-nav-btn")?.addEventListener("click", openGoogleLoginModal);
+      document.getElementById("google-signin-nav-btn")?.addEventListener("click", triggerFirebaseGoogleLogin);
     }
   }
 
@@ -386,17 +438,18 @@ function syncGoogleAuthUI() {
       checkoutGate.style.display = "none";
       checkoutGrid.style.display = "grid";
       checkoutBanner.style.display = "flex";
-      const initial = (user.name || user.email || "G").trim().charAt(0).toUpperCase();
-      const avatarHtml = user.picture ? `<img src="${user.picture}" alt="${user.name}" />` : initial;
+      const safeName = escapeHtml(user.name || user.email || "Google User");
+      const safeEmail = escapeHtml(user.email || "");
+      const avatarHtml = renderAvatarHtml(user, 36);
       checkoutBanner.innerHTML = `
         <div style="display: flex; align-items: center; gap: 10px;">
-          <span class="user-avatar" style="width: 34px; height: 34px;">${avatarHtml}</span>
+          <span class="user-avatar" style="width: 36px; height: 36px;">${avatarHtml}</span>
           <div>
-            <strong style="display: block; font-size: 0.92rem; color: var(--ink-strong);">เข้าสู่ระบบ Google แล้ว: ${user.name}</strong>
-            <span style="font-size: 0.8rem; color: var(--muted);">${user.email} · พร้อมสั่งซื้อสินค้าและแนบสลิป</span>
+            <strong style="display: block; font-size: 0.92rem; color: var(--ink-strong);">เข้าสู่ระบบ Google แล้ว: ${safeName}</strong>
+            <span style="font-size: 0.8rem; color: var(--muted);">${safeEmail} · พร้อมสั่งซื้อสินค้าและแนบสลิป</span>
           </div>
         </div>
-        <button type="button" class="btn-outline-sm" id="checkout-switch-account-btn">สลับบัญชี / ออกจากระบบ</button>
+        <button type="button" class="btn-outline-sm" id="checkout-switch-account-btn">Logout / ออกจากระบบ</button>
       `;
       document.getElementById("checkout-switch-account-btn")?.addEventListener("click", logoutGoogleUser);
 
@@ -1915,82 +1968,26 @@ document.getElementById("ai-quick-chips").addEventListener("click", (e) => {
 });
 
 // ============================================================================
-// GOOGLE LOGIN MODAL BINDINGS & INITIALIZATION
+// GOOGLE LOGIN MODAL BINDINGS & INITIALIZATION (FIREBASE AUTHENTICATION)
 // ============================================================================
-document.getElementById("checkout-google-login-btn")?.addEventListener("click", openGoogleLoginModal);
+document.getElementById("checkout-google-login-btn")?.addEventListener("click", triggerFirebaseGoogleLogin);
+document.getElementById("firebase-google-login-btn")?.addEventListener("click", triggerFirebaseGoogleLogin);
 document.getElementById("google-modal-close")?.addEventListener("click", closeGoogleLoginModal);
 document.getElementById("google-browse-guest-btn")?.addEventListener("click", closeGoogleLoginModal);
 document.getElementById("google-login-modal")?.addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeGoogleLoginModal();
 });
 
-document.getElementById("google-login-form")?.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const name = document.getElementById("google-name-input").value.trim();
-  const email = document.getElementById("google-email-input").value.trim();
-  if (!name || !email) return;
-  setGoogleUser({ name, email, loginMode: "google-web" });
-  closeGoogleLoginModal();
-  e.target.reset();
-  showToast(`เข้าสู่ระบบ Google (${email}) สำเร็จ!`);
-});
-
-document.querySelectorAll("[data-gpreset-email]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const name = btn.dataset.gpresetName;
-    const email = btn.dataset.gpresetEmail;
-    setGoogleUser({ name, email, loginMode: "google-preset" });
-    closeGoogleLoginModal();
-    showToast(`เข้าสู่ระบบด้วยบัญชี ${email} แล้ว!`);
-  });
-});
-
-function initOptionalGoogleGIS() {
-  if (!GOOGLE_CLIENT_ID || !window.location.protocol.startsWith("http")) return;
-  const script = document.createElement("script");
-  script.src = "https://accounts.google.com/gsi/client";
-  script.async = true;
-  script.defer = true;
-  script.onload = () => {
-    if (!window.google?.accounts?.id) return;
-    window.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: (resp) => {
-        try {
-          const payload = JSON.parse(atob(resp.credential.split(".")[1]));
-          setGoogleUser({
-            name: payload.name || payload.email,
-            email: payload.email,
-            picture: payload.picture || "",
-            loginMode: "google-gis"
-          });
-          closeGoogleLoginModal();
-          showToast(`ลงชื่อเข้าใช้ Google (${payload.email}) สำเร็จ!`);
-        } catch {}
-      }
-    });
-    const container = document.getElementById("gsi-button-container");
-    if (container) {
-      window.google.accounts.id.renderButton(container, { theme: "outline", size: "large" });
-    }
-  };
-  document.head.appendChild(script);
-}
-
 // ============================================================================
 // INITIALIZE PAGE
 // ============================================================================
 trackWebsiteVisit();
 syncGoogleAuthUI();
-initOptionalGoogleGIS();
 const initialHash = window.location.hash.replace("#", "").trim();
 if (validPages.includes(initialHash)) {
   navigateTo(initialHash, null, false);
 } else {
   navigateTo("home", null, false);
-}
-if (!getGoogleUser() && !localStorage.getItem("friday_label_google_dismissed") && initialHash !== "checkout" && initialHash !== "dashboard") {
-  setTimeout(openGoogleLoginModal, 350);
 }
 renderProducts();
 renderCart();
