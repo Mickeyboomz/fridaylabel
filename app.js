@@ -388,14 +388,103 @@ function loadOrdersCache() {
   }
 }
 
+function isNonEmptyVal(v) {
+  if (v === undefined || v === null) return false;
+  if (typeof v === "string") return v.trim() !== "" && v.trim() !== "-";
+  if (Array.isArray(v)) return v.length > 0;
+  return true;
+}
+
+function mergeOrderData(prevOrder, nextPatch) {
+  const prev = prevOrder && typeof prevOrder === "object" ? prevOrder : {};
+  const next = nextPatch && typeof nextPatch === "object" ? nextPatch : {};
+  const merged = { ...prev, ...next };
+
+  // Never erase rich order details (name/address/items/total/slip) when merging partial or stub records
+  const preservedFields = [
+    "orderId",
+    "uid",
+    "customerName",
+    "contact",
+    "houseAddress",
+    "subdistrict",
+    "district",
+    "province",
+    "zipcode",
+    "addressNote",
+    "mapLink",
+    "deliveryMethod",
+    "shippingCarrier",
+    "items",
+    "itemDetails",
+    "slipDataUrl",
+    "slipFileName",
+    "timestamp",
+    "storeNote",
+    "promoCode",
+    "dateKey",
+    "year",
+    "month",
+    "day"
+  ];
+  preservedFields.forEach((f) => {
+    if (!isNonEmptyVal(next[f]) && isNonEmptyVal(prev[f])) {
+      merged[f] = prev[f];
+    }
+  });
+  if (!(Number(next.totalAmount) > 0) && Number(prev.totalAmount) > 0) {
+    merged.totalAmount = prev.totalAmount;
+  }
+  if (!(Number(next.subtotal) > 0) && Number(prev.subtotal) > 0) {
+    merged.subtotal = prev.subtotal;
+  }
+  if (!isNonEmptyVal(merged.docId)) {
+    merged.docId = next.docId || next.id || prev.docId || prev.id || merged.orderId;
+  }
+  if (!isNonEmptyVal(merged.id)) {
+    merged.id = merged.docId || merged.orderId;
+  }
+  return merged;
+}
+
+function mergeOrdersLists(prevList, nextList) {
+  const byKey = new Map();
+  const addMerged = (item) => {
+    if (!item || typeof item !== "object") return;
+    const key = String(item.orderId || item.docId || item.id || "").trim();
+    if (!key) return;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, mergeOrderData({}, item));
+    } else {
+      // Keep full details from whichever record has rich fields, while applying newer status/tracking
+      const merged = mergeOrderData(existing, item);
+      // Prefer the docId belonging to the rich original record if incoming is a partial stub lacking customerName/totalAmount
+      const prevRich = isNonEmptyVal(existing.customerName) || Number(existing.totalAmount) > 0;
+      const nextRich = isNonEmptyVal(item.customerName) || Number(item.totalAmount) > 0;
+      if (prevRich && !nextRich && isNonEmptyVal(existing.docId)) {
+        merged.docId = existing.docId;
+        merged.id = existing.docId;
+      }
+      byKey.set(key, merged);
+    }
+  };
+  (Array.isArray(prevList) ? prevList : []).forEach(addMerged);
+  (Array.isArray(nextList) ? nextList : []).forEach(addMerged);
+  return Array.from(byKey.values()).sort((a, b) =>
+    String(b.timestamp || "").localeCompare(String(a.timestamp || ""))
+  );
+}
+
 function saveOrdersCache(ordersList) {
   if (!Array.isArray(ordersList) || ordersList.length === 0) return;
+  const mergedList = mergeOrdersLists(loadOrdersCache(), ordersList);
   try {
-    localStorage.setItem(FL_ORDERS_CACHE_KEY, JSON.stringify(ordersList));
+    localStorage.setItem(FL_ORDERS_CACHE_KEY, JSON.stringify(mergedList));
   } catch (err) {
     // Fallback: keep essential fields if full slip base64 data exceeds localStorage quota
     try {
-      const compact = ordersList.map((o) => ({
+      const compact = mergedList.map((o) => ({
         ...o,
         slipDataUrl: o.slipDataUrl && String(o.slipDataUrl).length > 4000 ? "" : o.slipDataUrl
       }));
@@ -593,9 +682,37 @@ window.handleFirebaseOrdersUpdate = function handleFirebaseOrdersUpdate(ordersLi
   }
 
   if (incoming.length > 0) {
-    cloudOrders = incoming;
+    let localFallback = [];
+    try {
+      localFallback = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
+    } catch {}
+    const enriched = mergeOrdersLists(mergeOrdersLists(localFallback, cached), incoming);
+    // Keep authoritative server fields when server docs exist, only preserving details that would otherwise be blank stubs
+    const byKey = new Map();
+    const prevPool = mergeOrdersLists(localFallback, mergeOrdersLists(cached, cloudOrders));
+    prevPool.forEach((p) => {
+      const k = String(p.orderId || p.docId || p.id || "").trim();
+      if (k) byKey.set(k, p);
+    });
+    const finalIncoming = [];
+    const seenKeys = new Set();
+    incoming.forEach((inc) => {
+      const k = String(inc.orderId || inc.docId || inc.id || "").trim();
+      if (!k) return;
+      const prev = byKey.get(k);
+      const merged = prev ? mergeOrderData(prev, inc) : mergeOrderData({}, inc);
+      if (seenKeys.has(k)) {
+        const idx = finalIncoming.findIndex((x) => String(x.orderId || x.docId || x.id || "") === k);
+        if (idx >= 0) finalIncoming[idx] = mergeOrderData(finalIncoming[idx], merged);
+      } else {
+        seenKeys.add(k);
+        finalIncoming.push(merged);
+      }
+    });
+    finalIncoming.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+    cloudOrders = finalIncoming.length > 0 ? finalIncoming : enriched;
     hasCloudOrdersSnapshot = true;
-    saveOrdersCache(incoming);
+    saveOrdersCache(cloudOrders);
   } else if (meta.verifiedServerEmpty && navigator.onLine && !meta.fromCache) {
     cloudOrders = [];
     hasCloudOrdersSnapshot = true;
@@ -1541,29 +1658,36 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
   const origBtnText = btn ? btn.textContent : "";
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "กำลังบันทึก...";
+    btn.textContent = "กำลังอัปเดต...";
+  }
+
+  // Send only the required Firestore updateDoc fields (status + optional trackingNumber; index.html adds updatedAt)
+  const firestoreUpdates = {};
+  if (typeof updates.status === "string" && updates.status.trim()) {
+    firestoreUpdates.status = updates.status.trim();
+  }
+  if (updates.trackingNumber !== undefined) {
+    firestoreUpdates.trackingNumber = String(updates.trackingNumber || "");
   }
 
   let resolvedDocId = targetDocId;
   try {
     if (window.fridayFirebaseDb?.updateOrder) {
-      try {
-        const res = await window.fridayFirebaseDb.updateOrder(targetDocId, nextPayload, { orderId: targetOrderId });
-        if (res?.updatedDocId) {
-          resolvedDocId = res.updatedDocId;
-        }
-      } catch (err) {
-        console.error("Firestore updateDoc error while updating order:", { targetDocId, targetOrderId, nextPayload, err });
-        const errMsg = err?.message || err?.code || String(err || "Unknown Firestore error");
-        showToast(`อัปเดตสถานะใน Firestore ไม่สำเร็จ: ${errMsg}`);
-        if (typeof window.alert === "function") {
-          window.alert(`อัปเดตออเดอร์ ${targetOrderId} บน Firestore ไม่สำเร็จ\nสาเหตุ: ${errMsg}`);
-        }
-        return;
-      }
+      await Promise.race([
+        window.fridayFirebaseDb
+          .updateOrder(targetDocId, firestoreUpdates, { orderId: targetOrderId })
+          .then((res) => {
+            if (res?.updatedDocId) {
+              resolvedDocId = res.updatedDocId;
+            }
+          }),
+        new Promise((_, rej) =>
+          setTimeout(() => rej(new Error("การเชื่อมต่อ Firestore ใช้เวลานานเกินกำหนด (Timeout 12s)")), 12000)
+        )
+      ]);
     }
 
-    // After Firestore updateDoc succeeds: update cloudOrders + fl_orders_cache + local fallback and re-render immediately
+    // Merge updated fields into cloudOrders, fl_orders_cache, and friday_label_orders (never wipe existing order data)
     if (cloudOrders.length === 0) {
       cloudOrders = loadOrdersCache();
     }
@@ -1572,32 +1696,32 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
       (targetDocId && (String(o.docId || "") === targetDocId || String(o.id || "") === targetDocId)) ||
       (targetOrderId && String(o.orderId || "") === targetOrderId);
 
-    cloudOrders = cloudOrders.map((o) => (matchesOrder(o) ? { ...o, ...nextPayload, docId: resolvedDocId || o.docId || o.id } : o));
+    const localPatch = {
+      ...nextPayload,
+      docId: resolvedDocId || existingOrder?.docId || existingOrder?.id || targetDocId
+    };
+
+    const updatedInCloud = cloudOrders.some(matchesOrder);
+    if (updatedInCloud) {
+      cloudOrders = cloudOrders.map((o) => (matchesOrder(o) ? mergeOrderData(o, localPatch) : o));
+    } else if (existingOrder) {
+      cloudOrders = [mergeOrderData(existingOrder, localPatch), ...cloudOrders];
+    }
     hasCloudOrdersSnapshot = true;
     saveOrdersCache(cloudOrders);
 
     try {
       const localList = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
-      const nextLocal = localList.map((o) => (matchesOrder(o) ? { ...o, ...nextPayload } : o));
+      const nextLocal = localList.map((o) => (matchesOrder(o) ? mergeOrderData(o, localPatch) : o));
       localStorage.setItem("friday_label_orders", JSON.stringify(nextLocal));
     } catch {}
 
     renderDashboard();
     renderCustomerOrderHistory();
 
-    if (nextPayload.status === "จัดส่งแล้ว" && nextPayload.trackingNumber !== undefined) {
-      showToast(`บันทึกเลขพัสดุและแจ้ง "จัดส่งแล้ว" (${targetOrderId}) เรียบร้อยแล้ว`);
-    } else if (nextPayload.status === "ยืนยันแล้ว (รอแพ็ก)") {
-      showToast(`ยืนยันสลิปเรียบร้อยแล้ว (${targetOrderId})`);
-    } else if (nextPayload.status === "ยกเลิก / สลิปไม่ถูกต้อง") {
-      showToast(`ยกเลิกออเดอร์ ${targetOrderId} (สลิปไม่ถูกต้อง) เรียบร้อยแล้ว`);
-    } else if (nextPayload.status) {
-      showToast(`เปลี่ยนสถานะ ${targetOrderId} เป็น "${nextPayload.status}" เรียบร้อยแล้ว`);
-    } else if (nextPayload.trackingNumber !== undefined) {
-      showToast(`บันทึกเลขพัสดุของ ${targetOrderId} เรียบร้อยแล้ว`);
-    }
+    showToast(`อัปเดตสถานะสำเร็จ: ${firestoreUpdates.status || "อัปเดตข้อมูล"} (${targetOrderId})`);
 
-    // Sync product inventory after order status confirmation so slow stock calls never block status UI
+    // Sync product inventory after order status confirmation so stock errors never block UI
     if (shouldDeduct) {
       adjustOrderStockOnce(existingOrder, "deduct").catch((stockErr) => {
         console.error("Stock deduction notice:", stockErr);
@@ -1606,6 +1730,18 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
       adjustOrderStockOnce(existingOrder, "restore").catch((stockErr) => {
         console.error("Stock restore notice:", stockErr);
       });
+    }
+  } catch (err) {
+    console.error("Firestore updateDoc error while updating order:", {
+      targetDocId,
+      targetOrderId,
+      firestoreUpdates,
+      err
+    });
+    const errMsg = err?.message || err?.code || String(err || "Unknown Firestore error");
+    showToast(`อัปเดตสถานะใน Firestore ไม่สำเร็จ: ${errMsg}`);
+    if (typeof window.alert === "function") {
+      window.alert(`อัปเดตออเดอร์ ${targetOrderId} บน Firestore ไม่สำเร็จ\nสาเหตุ: ${errMsg}`);
     }
   } finally {
     if (btn && btn.isConnected) {
@@ -1945,52 +2081,59 @@ document.getElementById("slip-filter-reset")?.addEventListener("click", () => {
   });
   renderAdminSlips();
 });
-document.getElementById("admin-slips-container")?.addEventListener("click", (e) => {
-  const viewBtn = e.target.closest("[data-view-slip]");
-  if (viewBtn) {
-    openSlipLightbox(viewBtn.dataset.viewSlip);
-    return;
-  }
-  const printBtn = e.target.closest("[data-print-label]");
-  if (printBtn) {
-    openShippingLabelModal(printBtn.dataset.printLabel);
-    return;
-  }
-  const confirmBtn = e.target.closest("[data-confirm-pack]");
-  if (confirmBtn) {
-    const oid = confirmBtn.dataset.confirmPack;
-    const docId = confirmBtn.dataset.docId || confirmBtn.closest(".slip-admin-card")?.dataset.docId || oid;
-    updateOrderRecord(
-      oid,
-      { status: "ยืนยันแล้ว (รอแพ็ก)" },
-      { deductStock: true, docId, triggerBtn: confirmBtn }
-    );
-    return;
-  }
-  const cancelBtn = e.target.closest("[data-cancel-order]");
-  if (cancelBtn) {
-    const oid = cancelBtn.dataset.cancelOrder;
-    const docId = cancelBtn.dataset.docId || cancelBtn.closest(".slip-admin-card")?.dataset.docId || oid;
-    updateOrderRecord(
-      oid,
-      { status: "ยกเลิก / สลิปไม่ถูกต้อง" },
-      { restoreStock: true, docId, triggerBtn: cancelBtn }
-    );
-    return;
-  }
-  const shipBtn = e.target.closest("[data-ship-tracking]");
-  if (shipBtn) {
-    const oid = shipBtn.dataset.shipTracking;
-    const docId = shipBtn.dataset.docId || shipBtn.closest(".slip-admin-card")?.dataset.docId || oid;
-    const card = shipBtn.closest(".slip-admin-card");
-    const inp = card?.querySelector(".slip-tracking-input") || document.querySelector(`[data-tracking-input="${CSS.escape(oid)}"]`);
-    const trackingNumber = (inp?.value || "").trim();
-    if (!trackingNumber) {
-      showToast("กรุณากรอกเลขพัสดุ (Tracking Number) ก่อนกดแจ้งจัดส่งครับ");
-      inp?.focus();
+document.getElementById("admin-slips-container")?.addEventListener("click", async (e) => {
+  try {
+    const viewBtn = e.target.closest("[data-view-slip]");
+    if (viewBtn) {
+      openSlipLightbox(viewBtn.dataset.viewSlip);
       return;
     }
-    updateOrderRecord(oid, { trackingNumber, status: "จัดส่งแล้ว" }, { deductStock: true, docId, triggerBtn: shipBtn });
+    const printBtn = e.target.closest("[data-print-label]");
+    if (printBtn) {
+      openShippingLabelModal(printBtn.dataset.printLabel);
+      return;
+    }
+    const confirmBtn = e.target.closest("[data-confirm-pack]");
+    if (confirmBtn) {
+      const oid = confirmBtn.dataset.confirmPack;
+      const docId = confirmBtn.dataset.docId || confirmBtn.closest(".slip-admin-card")?.dataset.docId || oid;
+      await updateOrderRecord(
+        oid,
+        { status: "ยืนยันแล้ว (รอแพ็ก)" },
+        { deductStock: true, docId, triggerBtn: confirmBtn }
+      );
+      return;
+    }
+    const cancelBtn = e.target.closest("[data-cancel-order]");
+    if (cancelBtn) {
+      const oid = cancelBtn.dataset.cancelOrder;
+      const docId = cancelBtn.dataset.docId || cancelBtn.closest(".slip-admin-card")?.dataset.docId || oid;
+      await updateOrderRecord(
+        oid,
+        { status: "ยกเลิก / สลิปไม่ถูกต้อง" },
+        { restoreStock: true, docId, triggerBtn: cancelBtn }
+      );
+      return;
+    }
+    const shipBtn = e.target.closest("[data-ship-tracking]");
+    if (shipBtn) {
+      const oid = shipBtn.dataset.shipTracking;
+      const docId = shipBtn.dataset.docId || shipBtn.closest(".slip-admin-card")?.dataset.docId || oid;
+      const card = shipBtn.closest(".slip-admin-card");
+      const inp = card?.querySelector(".slip-tracking-input") || document.querySelector(`[data-tracking-input="${CSS.escape(oid)}"]`);
+      const trackingNumber = (inp?.value || "").trim();
+      if (!trackingNumber) {
+        showToast("กรุณากรอกเลขพัสดุ (Tracking Number) ก่อนกดแจ้งจัดส่งครับ");
+        inp?.focus();
+        return;
+      }
+      await updateOrderRecord(oid, { trackingNumber, status: "จัดส่งแล้ว" }, { deductStock: true, docId, triggerBtn: shipBtn });
+    }
+  } catch (clickErr) {
+    console.error("Dashboard action button error:", clickErr);
+    if (typeof window.alert === "function") {
+      window.alert(`เกิดข้อผิดพลาดระหว่างกดปุ่ม: ${clickErr?.message || clickErr}`);
+    }
   }
 });
 document.getElementById("admin-slips-container")?.addEventListener("keydown", (e) => {

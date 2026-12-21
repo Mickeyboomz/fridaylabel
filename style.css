@@ -1854,7 +1854,7 @@ textarea:focus {
   position: fixed;
   top: 108px;
   right: 24px;
-  z-index: 95;
+  z-index: 120;
   background: var(--bg-white);
   border: 1px solid var(--slate-blue);
   border-left: 3px solid var(--dusty-rose);

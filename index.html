@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=20261221-6" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -639,7 +639,7 @@ Bangkok 10330, Thailand
   <!-- Dedicated A6 (105mm x 148mm) Print Mount -->
   <div id="a6-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261221-6"></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -881,10 +881,19 @@ Bangkok 10330, Thailand
         throw new Error("Missing Firestore document ID / orderId");
       }
 
+      // Build minimal updateDoc payload (only changed fields like status / trackingNumber + updatedAt)
       const payload = {
-        ...updates,
         updatedAt: serverTimestamp()
       };
+      if (updates && typeof updates.status === "string" && updates.status.trim()) {
+        payload.status = updates.status.trim();
+      }
+      if (updates && updates.trackingNumber !== undefined) {
+        payload.trackingNumber = String(updates.trackingNumber || "");
+      }
+      if (updates && typeof updates.stockDeducted === "boolean") {
+        payload.stockDeducted = updates.stockDeducted;
+      }
 
       try {
         if (primaryId) {
