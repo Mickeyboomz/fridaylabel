@@ -1497,52 +1497,120 @@ async function adjustOrderStockOnce(orderObj, mode = "deduct") {
   return mode === "deduct";
 }
 
+function findStoredOrder(docId, orderId) {
+  const dId = String(docId || "").trim();
+  const oId = String(orderId || "").trim();
+  const all = getStoredOrders();
+  return (
+    all.find(
+      (o) =>
+        (dId && (String(o.docId || "") === dId || String(o.id || "") === dId)) ||
+        (oId && (String(o.orderId || "") === oId || String(o.docId || "") === oId || String(o.id || "") === oId))
+    ) || null
+  );
+}
+
 async function updateOrderRecord(orderId, updates, opts = {}) {
-  if (!isAdminAuthenticated() || !orderId) return;
+  if (!isAdminAuthenticated()) {
+    const authErr = "กรุณาเข้าสู่ระบบบัญชีผู้ดูแลร้าน (propolovexyz@gmail.com) ก่อนดำเนินการ";
+    console.error("Admin auth guard blocked updateOrderRecord:", authErr);
+    showToast(authErr);
+    return;
+  }
 
-  const existingOrder = getStoredOrders().find((o) => o.orderId === orderId);
+  const existingOrder = findStoredOrder(opts.docId, orderId);
+  const targetDocId = String(opts.docId || existingOrder?.docId || existingOrder?.id || existingOrder?.orderId || orderId || "").trim();
+  const targetOrderId = String(existingOrder?.orderId || orderId || targetDocId || "").trim();
+
+  if (!targetDocId && !targetOrderId) {
+    console.error("Missing order identifiers in updateOrderRecord:", { orderId, opts });
+    showToast("ไม่พบรหัสออเดอร์หรือ Document ID สำหรับอัปเดต");
+    return;
+  }
+
+  const shouldDeduct = Boolean(opts.deductStock && existingOrder && !existingOrder.stockDeducted);
+  const shouldRestore = Boolean(opts.restoreStock && existingOrder && existingOrder.stockDeducted);
   const nextPayload = { ...updates };
-
-  // Handle idempotent stock deduction on confirm, or restore on cancel
-  if (opts.deductStock && existingOrder && !existingOrder.stockDeducted) {
-    await adjustOrderStockOnce(existingOrder, "deduct");
+  if (shouldDeduct) {
     nextPayload.stockDeducted = true;
-  } else if (opts.restoreStock && existingOrder && existingOrder.stockDeducted) {
-    await adjustOrderStockOnce(existingOrder, "restore");
+  } else if (shouldRestore) {
     nextPayload.stockDeducted = false;
   }
 
-  // Optimistic local state update (cloudOrders + fl_orders_cache + localStorage fallback)
-  if (cloudOrders.length === 0) {
-    cloudOrders = loadOrdersCache();
+  const btn = opts.triggerBtn || null;
+  const origBtnText = btn ? btn.textContent : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก...";
   }
-  cloudOrders = cloudOrders.map((o) => (o.orderId === orderId ? { ...o, ...nextPayload } : o));
-  saveOrdersCache(cloudOrders);
-  try {
-    const localList = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
-    const nextLocal = localList.map((o) => (o.orderId === orderId ? { ...o, ...nextPayload } : o));
-    localStorage.setItem("friday_label_orders", JSON.stringify(nextLocal));
-  } catch {}
-  renderDashboard();
-  renderCustomerOrderHistory();
 
-  if (window.fridayFirebaseDb?.updateOrder) {
-    try {
-      await window.fridayFirebaseDb.updateOrder(orderId, nextPayload);
-      if (nextPayload.status === "จัดส่งแล้ว" && nextPayload.trackingNumber !== undefined) {
-        showToast(`บันทึกเลขพัสดุและแจ้ง "จัดส่งแล้ว" (${orderId}) เรียบร้อย`);
-      } else if (nextPayload.status === "ยืนยันแล้ว (รอแพ็ก)") {
-        showToast(`ยืนยันสลิป ${orderId} ("รอแพ็ก") และตัดสต็อกอัตโนมัติแล้ว`);
-      } else if (nextPayload.status === "ยกเลิก / สลิปไม่ถูกต้อง") {
-        showToast(`อัปเดตสถานะ ${orderId}: ยกเลิก / สลิปไม่ถูกต้อง`);
-      } else if (nextPayload.status) {
-        showToast(`เปลี่ยนสถานะ ${orderId} เป็น "${nextPayload.status}" แล้ว`);
-      } else if (nextPayload.trackingNumber !== undefined) {
-        showToast(`บันทึกเลขพัสดุของ ${orderId} ลง Firestore แล้ว`);
+  let resolvedDocId = targetDocId;
+  try {
+    if (window.fridayFirebaseDb?.updateOrder) {
+      try {
+        const res = await window.fridayFirebaseDb.updateOrder(targetDocId, nextPayload, { orderId: targetOrderId });
+        if (res?.updatedDocId) {
+          resolvedDocId = res.updatedDocId;
+        }
+      } catch (err) {
+        console.error("Firestore updateDoc error while updating order:", { targetDocId, targetOrderId, nextPayload, err });
+        const errMsg = err?.message || err?.code || String(err || "Unknown Firestore error");
+        showToast(`อัปเดตสถานะใน Firestore ไม่สำเร็จ: ${errMsg}`);
+        if (typeof window.alert === "function") {
+          window.alert(`อัปเดตออเดอร์ ${targetOrderId} บน Firestore ไม่สำเร็จ\nสาเหตุ: ${errMsg}`);
+        }
+        return;
       }
-    } catch (err) {
-      console.warn("Firestore updateOrder error:", err?.code || err?.message);
-      showToast(`บันทึกในเครื่องแล้ว แต่ซิงค์ Firebase ไม่สำเร็จ (${err?.code || err?.message})`);
+    }
+
+    // After Firestore updateDoc succeeds: update cloudOrders + fl_orders_cache + local fallback and re-render immediately
+    if (cloudOrders.length === 0) {
+      cloudOrders = loadOrdersCache();
+    }
+    const matchesOrder = (o) =>
+      (resolvedDocId && (String(o.docId || "") === resolvedDocId || String(o.id || "") === resolvedDocId)) ||
+      (targetDocId && (String(o.docId || "") === targetDocId || String(o.id || "") === targetDocId)) ||
+      (targetOrderId && String(o.orderId || "") === targetOrderId);
+
+    cloudOrders = cloudOrders.map((o) => (matchesOrder(o) ? { ...o, ...nextPayload, docId: resolvedDocId || o.docId || o.id } : o));
+    hasCloudOrdersSnapshot = true;
+    saveOrdersCache(cloudOrders);
+
+    try {
+      const localList = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
+      const nextLocal = localList.map((o) => (matchesOrder(o) ? { ...o, ...nextPayload } : o));
+      localStorage.setItem("friday_label_orders", JSON.stringify(nextLocal));
+    } catch {}
+
+    renderDashboard();
+    renderCustomerOrderHistory();
+
+    if (nextPayload.status === "จัดส่งแล้ว" && nextPayload.trackingNumber !== undefined) {
+      showToast(`บันทึกเลขพัสดุและแจ้ง "จัดส่งแล้ว" (${targetOrderId}) เรียบร้อยแล้ว`);
+    } else if (nextPayload.status === "ยืนยันแล้ว (รอแพ็ก)") {
+      showToast(`ยืนยันสลิปเรียบร้อยแล้ว (${targetOrderId})`);
+    } else if (nextPayload.status === "ยกเลิก / สลิปไม่ถูกต้อง") {
+      showToast(`ยกเลิกออเดอร์ ${targetOrderId} (สลิปไม่ถูกต้อง) เรียบร้อยแล้ว`);
+    } else if (nextPayload.status) {
+      showToast(`เปลี่ยนสถานะ ${targetOrderId} เป็น "${nextPayload.status}" เรียบร้อยแล้ว`);
+    } else if (nextPayload.trackingNumber !== undefined) {
+      showToast(`บันทึกเลขพัสดุของ ${targetOrderId} เรียบร้อยแล้ว`);
+    }
+
+    // Sync product inventory after order status confirmation so slow stock calls never block status UI
+    if (shouldDeduct) {
+      adjustOrderStockOnce(existingOrder, "deduct").catch((stockErr) => {
+        console.error("Stock deduction notice:", stockErr);
+      });
+    } else if (shouldRestore) {
+      adjustOrderStockOnce(existingOrder, "restore").catch((stockErr) => {
+        console.error("Stock restore notice:", stockErr);
+      });
+    }
+  } finally {
+    if (btn && btn.isConnected) {
+      btn.disabled = false;
+      btn.textContent = origBtnText;
     }
   }
 }
@@ -1611,7 +1679,7 @@ function buildA6ShippingLabelHtml(order) {
 }
 
 function triggerA6Print(orderId) {
-  const order = getStoredOrders().find((o) => o.orderId === orderId);
+  const order = findStoredOrder(null, orderId);
   if (!order) return;
   const printRoot = document.getElementById("a6-print-root");
   if (!printRoot) return;
@@ -1639,7 +1707,7 @@ function triggerA6Print(orderId) {
 }
 
 function openShippingLabelModal(orderId) {
-  const order = getStoredOrders().find((o) => o.orderId === orderId);
+  const order = findStoredOrder(null, orderId);
   if (!order) return;
   openModal(`
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
@@ -1658,7 +1726,7 @@ function openShippingLabelModal(orderId) {
 }
 
 function openSlipLightbox(orderId) {
-  const order = getStoredOrders().find((o) => o.orderId === orderId);
+  const order = findStoredOrder(null, orderId);
   if (!order) return;
   const meta = getOrderStatusMeta(order.status);
   const fullAddr = order.houseAddress
@@ -1805,16 +1873,18 @@ function renderAdminSlips() {
                   .join(", ")
               : escapeHtml(o.items || "-");
 
+          const displayOrderId = o.orderId || o.docId || o.id || "";
+          const firestoreDocId = o.docId || o.id || o.orderId || "";
           const thumb = o.slipDataUrl
-            ? `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(o.orderId)}" title="คลิกดูสลิปขนาดเต็ม"><img src="${escapeHtml(o.slipDataUrl)}" alt="สลิป ${escapeHtml(o.orderId)}" /></button>`
-            : `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(o.orderId)}" style="width:72px;height:92px;border:1px solid #EAE6E1;font-size:0.72rem;color:#6E6E73;">ไม่มีสลิป</button>`;
+            ? `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(displayOrderId)}" title="คลิกดูสลิปขนาดเต็ม"><img src="${escapeHtml(o.slipDataUrl)}" alt="สลิป ${escapeHtml(displayOrderId)}" /></button>`
+            : `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(displayOrderId)}" style="width:72px;height:92px;border:1px solid #EAE6E1;font-size:0.72rem;color:#6E6E73;">ไม่มีสลิป</button>`;
 
           return `
-            <div class="slip-admin-card">
+            <div class="slip-admin-card" data-doc-id="${escapeHtml(firestoreDocId)}" data-order-id="${escapeHtml(displayOrderId)}">
               ${thumb}
               <div class="slip-card-meta">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <strong>${escapeHtml(o.orderId)} · ${formatBaht(o.totalAmount)}</strong>
+                  <strong>${escapeHtml(displayOrderId)} · ${formatBaht(o.totalAmount)}</strong>
                   <span class="order-status-pill ${meta.cls}">${meta.label}</span>
                 </div>
                 <div style="font-size:0.76rem;color:var(--muted);">เวลา ${escapeHtml(dateTimeStr)} น. · ${escapeHtml(o.deliveryMethod || o.shippingCarrier || "-")}</div>
@@ -1828,18 +1898,18 @@ function renderAdminSlips() {
                 </div>
 
                 <div class="slip-status-actions" role="group" aria-label="จัดการสถานะออเดอร์">
-                  <button type="button" class="slip-status-btn btn-confirm-pack ${curStatus === "ยืนยันแล้ว (รอแพ็ก)" ? "active" : ""}" data-confirm-pack="${escapeHtml(o.orderId)}">ยืนยันสลิป / รอแพ็ก</button>
-                  <button type="button" class="slip-status-btn btn-cancel-slip ${curStatus === "ยกเลิก / สลิปไม่ถูกต้อง" ? "active" : ""}" data-cancel-order="${escapeHtml(o.orderId)}">ยกเลิก / สลิปไม่ถูกต้อง</button>
+                  <button type="button" class="slip-status-btn btn-confirm-pack ${curStatus === "ยืนยันแล้ว (รอแพ็ก)" ? "active" : ""}" data-confirm-pack="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ยืนยันสลิป / รอแพ็ก</button>
+                  <button type="button" class="slip-status-btn btn-cancel-slip ${curStatus === "ยกเลิก / สลิปไม่ถูกต้อง" ? "active" : ""}" data-cancel-order="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ยกเลิก / สลิปไม่ถูกต้อง</button>
                 </div>
 
                 <div class="slip-tracking-row">
-                  <input type="text" class="slip-tracking-input" data-tracking-input="${escapeHtml(o.orderId)}" value="${escapeHtml(o.trackingNumber || "")}" placeholder="เลขพัสดุ (Tracking Number)" aria-label="เลขพัสดุ ${escapeHtml(o.orderId)}" />
-                  <button type="button" class="btn-sm" data-ship-tracking="${escapeHtml(o.orderId)}" style="padding:5px 11px;font-size:0.74rem;white-space:nowrap;">บันทึกและแจ้งจัดส่งแล้ว</button>
+                  <input type="text" class="slip-tracking-input" data-tracking-input="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}" value="${escapeHtml(o.trackingNumber || "")}" placeholder="เลขพัสดุ (Tracking Number)" aria-label="เลขพัสดุ ${escapeHtml(displayOrderId)}" />
+                  <button type="button" class="btn-sm" data-ship-tracking="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}" style="padding:5px 11px;font-size:0.74rem;white-space:nowrap;">บันทึกและแจ้งจัดส่งแล้ว</button>
                 </div>
 
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-                  <button type="button" class="btn-outline-sm" data-view-slip="${escapeHtml(o.orderId)}" style="padding:4px 9px;font-size:0.74rem;">ดูสลิปขนาดเต็ม</button>
-                  <button type="button" class="btn-sm" data-print-label="${escapeHtml(o.orderId)}" style="padding:4px 10px;font-size:0.74rem;">พิมพ์ใบปะหน้า (A6)</button>
+                  <button type="button" class="btn-outline-sm" data-view-slip="${escapeHtml(displayOrderId)}" style="padding:4px 9px;font-size:0.74rem;">ดูสลิปขนาดเต็ม</button>
+                  <button type="button" class="btn-sm" data-print-label="${escapeHtml(displayOrderId)}" style="padding:4px 10px;font-size:0.74rem;">พิมพ์ใบปะหน้า (A6)</button>
                   ${
                     o.mapLink && /^https?:\/\//i.test(o.mapLink)
                       ? `<a href="${escapeHtml(o.mapLink)}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm" style="padding:4px 10px;font-size:0.74rem;text-decoration:none;border-color:var(--blue-accent);color:var(--blue-accent);background:#FAF8F6;">เปิดหมุดนำทาง Google Maps</a>`
@@ -1888,45 +1958,52 @@ document.getElementById("admin-slips-container")?.addEventListener("click", (e) 
   }
   const confirmBtn = e.target.closest("[data-confirm-pack]");
   if (confirmBtn) {
+    const oid = confirmBtn.dataset.confirmPack;
+    const docId = confirmBtn.dataset.docId || confirmBtn.closest(".slip-admin-card")?.dataset.docId || oid;
     updateOrderRecord(
-      confirmBtn.dataset.confirmPack,
+      oid,
       { status: "ยืนยันแล้ว (รอแพ็ก)" },
-      { deductStock: true }
+      { deductStock: true, docId, triggerBtn: confirmBtn }
     );
     return;
   }
   const cancelBtn = e.target.closest("[data-cancel-order]");
   if (cancelBtn) {
+    const oid = cancelBtn.dataset.cancelOrder;
+    const docId = cancelBtn.dataset.docId || cancelBtn.closest(".slip-admin-card")?.dataset.docId || oid;
     updateOrderRecord(
-      cancelBtn.dataset.cancelOrder,
+      oid,
       { status: "ยกเลิก / สลิปไม่ถูกต้อง" },
-      { restoreStock: true }
+      { restoreStock: true, docId, triggerBtn: cancelBtn }
     );
     return;
   }
   const shipBtn = e.target.closest("[data-ship-tracking]");
   if (shipBtn) {
     const oid = shipBtn.dataset.shipTracking;
-    const inp = document.querySelector(`[data-tracking-input="${CSS.escape(oid)}"]`);
+    const docId = shipBtn.dataset.docId || shipBtn.closest(".slip-admin-card")?.dataset.docId || oid;
+    const card = shipBtn.closest(".slip-admin-card");
+    const inp = card?.querySelector(".slip-tracking-input") || document.querySelector(`[data-tracking-input="${CSS.escape(oid)}"]`);
     const trackingNumber = (inp?.value || "").trim();
     if (!trackingNumber) {
       showToast("กรุณากรอกเลขพัสดุ (Tracking Number) ก่อนกดแจ้งจัดส่งครับ");
       inp?.focus();
       return;
     }
-    updateOrderRecord(oid, { trackingNumber, status: "จัดส่งแล้ว" }, { deductStock: true });
+    updateOrderRecord(oid, { trackingNumber, status: "จัดส่งแล้ว" }, { deductStock: true, docId, triggerBtn: shipBtn });
   }
 });
 document.getElementById("admin-slips-container")?.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.matches("[data-tracking-input]")) {
     e.preventDefault();
     const oid = e.target.dataset.trackingInput;
+    const docId = e.target.dataset.docId || e.target.closest(".slip-admin-card")?.dataset.docId || oid;
     const trackingNumber = e.target.value.trim();
     if (!trackingNumber) {
       showToast("กรุณากรอกเลขพัสดุก่อนกดบันทึกครับ");
       return;
     }
-    updateOrderRecord(oid, { trackingNumber, status: "จัดส่งแล้ว" }, { deductStock: true });
+    updateOrderRecord(oid, { trackingNumber, status: "จัดส่งแล้ว" }, { deductStock: true, docId });
   }
 });
 

@@ -658,6 +658,7 @@ Bangkok 10330, Thailand
       collection,
       doc,
       setDoc,
+      updateDoc,
       getDoc,
       getDocs,
       onSnapshot,
@@ -860,20 +861,59 @@ Bangkok 10330, Thailand
       return record;
     }
 
-    async function updateOrderInFirestore(orderId, updates) {
+    function mapOrderSnapshotDoc(docSnap) {
+      const data = docSnap.data() || {};
+      return {
+        ...data,
+        docId: docSnap.id,
+        id: docSnap.id,
+        orderId: data.orderId || docSnap.id
+      };
+    }
+
+    async function updateOrderInFirestore(docIdOrOrderId, updates, meta = {}) {
       if (!isOwnerEmail(auth.currentUser)) {
-        throw new Error("Admin permission required");
+        throw new Error("Admin permission required (propolovexyz@gmail.com)");
       }
-      const orderRef = doc(db, "orders", orderId);
-      await setDoc(
-        orderRef,
-        {
-          ...updates,
-          updatedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
-      updateCloudState("connected");
+      const primaryId = String(docIdOrOrderId || meta?.orderId || "").trim();
+      const lookupOrderId = String(meta?.orderId || docIdOrOrderId || "").trim();
+      if (!primaryId && !lookupOrderId) {
+        throw new Error("Missing Firestore document ID / orderId");
+      }
+
+      const payload = {
+        ...updates,
+        updatedAt: serverTimestamp()
+      };
+
+      try {
+        if (primaryId) {
+          const orderRef = doc(db, "orders", primaryId);
+          await updateDoc(orderRef, payload);
+          updateCloudState("connected", "", "orders");
+          return { updatedDocId: primaryId };
+        }
+        throw Object.assign(new Error("Empty primary docId"), { code: "not-found" });
+      } catch (err) {
+        // Fallback if Firestore document uses an auto-generated doc.id rather than orderId
+        if ((err?.code === "not-found" || String(err?.message || "").includes("No document to update")) && lookupOrderId) {
+          try {
+            const qRef = query(collection(db, "orders"), where("orderId", "==", lookupOrderId), limit(1));
+            const snaps = await getDocs(qRef);
+            if (!snaps.empty) {
+              const matchedDoc = snaps.docs[0];
+              await updateDoc(matchedDoc.ref, payload);
+              updateCloudState("connected", "", "orders");
+              return { updatedDocId: matchedDoc.id };
+            }
+          } catch (fallbackErr) {
+            console.error("Firestore fallback updateDoc error:", fallbackErr);
+            throw fallbackErr;
+          }
+        }
+        console.error("Firestore updateDoc error:", err);
+        throw err;
+      }
     }
 
     function unsubscribeCustomerOrders() {
@@ -892,7 +932,7 @@ Bangkok 10330, Thailand
         (snapshot) => {
           const list = [];
           snapshot.forEach((docSnap) => {
-            list.push({ id: docSnap.id, ...docSnap.data() });
+            list.push(mapOrderSnapshotDoc(docSnap));
           });
           list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
           if (typeof window.handleFirebaseCustomerOrdersUpdate === "function") {
@@ -934,7 +974,7 @@ Bangkok 10330, Thailand
         const snaps = await getDocs(collection(db, "orders"));
         const list = [];
         snaps.forEach((docSnap) => {
-          list.push({ id: docSnap.id, ...docSnap.data() });
+          list.push(mapOrderSnapshotDoc(docSnap));
         });
         list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
         const fromCache = Boolean(snaps.metadata?.fromCache);
@@ -976,7 +1016,7 @@ Bangkok 10330, Thailand
           const hasPendingWrites = Boolean(snapshot.metadata?.hasPendingWrites);
           const list = [];
           snapshot.forEach((docSnap) => {
-            list.push({ id: docSnap.id, ...docSnap.data() });
+            list.push(mapOrderSnapshotDoc(docSnap));
           });
           list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
 
