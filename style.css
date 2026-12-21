@@ -3069,6 +3069,45 @@ footer {
   color: #15803d;
   border: 1px solid #bbf7d0;
 }
+.order-status-pill.status-cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.slip-details-box {
+  margin: 6px 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #334155;
+}
+.slip-details-box strong {
+  display: inline !important;
+  font-size: inherit !important;
+}
+.slip-status-btn.btn-confirm-pack {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+.slip-status-btn.btn-cancel-slip {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+.slip-status-btn.btn-confirm-pack.active {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+  border-color: transparent;
+}
+.slip-status-btn.btn-cancel-slip.active {
+  background: linear-gradient(135deg, #ef4444, #be123c);
+  color: #ffffff;
+  border-color: transparent;
+}
 
 .slip-status-actions {
   display: flex;

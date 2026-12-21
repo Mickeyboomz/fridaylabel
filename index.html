@@ -500,7 +500,7 @@ Bangkok 10330, Thailand
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
             <div>
               <h3 style="margin-bottom: 3px;">📦 ประวัติการสั่งซื้อของฉัน (อัปเดตสถานะ &amp; เลขพัสดุเรียลไทม์)</h3>
-              <p style="font-size: 0.84rem; color: var(--muted);">ติดตามสถานะจากร้าน Friday Label: รอตรวจสลิป → ยืนยันแล้ว / รอแพ็ก → จัดส่งแล้ว พร้อมคัดลอกเลขพัสดุ</p>
+              <p style="font-size: 0.84rem; color: var(--muted);">ติดตามสถานะจากร้าน Friday Label: รอตรวจสลิป → ยืนยันแล้ว (รอแพ็ก) → จัดส่งแล้ว พร้อมคัดลอกเลขพัสดุ</p>
             </div>
             <span class="section-kicker" style="margin: 0;">Live Firebase Sync</span>
           </div>
@@ -578,8 +578,9 @@ Bangkok 10330, Thailand
                 <select id="slip-filter-status" aria-label="กรองตามสถานะออเดอร์">
                   <option value="all">ทุกสถานะ</option>
                   <option value="รอตรวจสลิป">รอตรวจสลิป</option>
-                  <option value="ยืนยันแล้ว / รอแพ็ก">ยืนยันแล้ว / รอแพ็ก</option>
+                  <option value="ยืนยันแล้ว (รอแพ็ก)">ยืนยันแล้ว (รอแพ็ก)</option>
                   <option value="จัดส่งแล้ว">จัดส่งแล้ว</option>
+                  <option value="ยกเลิก / สลิปไม่ถูกต้อง">ยกเลิก / สลิปไม่ถูกต้อง</option>
                 </select>
               </div>
 
@@ -1012,7 +1013,7 @@ Bangkok 10330, Thailand
       if (!isOwnerEmail(auth.currentUser)) {
         return;
       }
-      const ordersQuery = query(collection(db, "orders"), orderBy("timestamp", "asc"));
+      const ordersQuery = query(collection(db, "orders"), orderBy("timestamp", "desc"));
       adminOrdersUnsubscribe = onSnapshot(
         ordersQuery,
         (snapshot) => {
@@ -1021,6 +1022,7 @@ Bangkok 10330, Thailand
           snapshot.forEach((docSnap) => {
             list.push({ id: docSnap.id, ...docSnap.data() });
           });
+          list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
           if (typeof window.handleFirebaseOrdersUpdate === "function") {
             window.handleFirebaseOrdersUpdate(list);
           }
