@@ -61,7 +61,7 @@
           <div class="hero-photo-frame">
             <video
               id="hero-showcase-video"
-              src="./assets/Fridaylabelmp4.mp4"
+              src="./assets/Fridaylabelmp4.mp4?v=20261221"
               poster="./assets/hero-kids.jpg"
               autoplay
               muted
@@ -689,6 +689,10 @@ Bangkok 10330, Thailand
     provider.setCustomParameters({ prompt: "select_account" });
 
     let adminOrdersUnsubscribe = null;
+    let adminOrdersSubscribedUid = null;
+    let adminReconnectTimer = null;
+    let adminSyncIntervalId = null;
+    let adminLastSyncAt = 0;
     let customerOrdersUnsubscribe = null;
     let productsUnsubscribe = null;
     let siteMetricsUnsubscribe = null;
@@ -771,6 +775,9 @@ Bangkok 10330, Thailand
       try {
         unsubscribeAdminOrders();
         unsubscribeCustomerOrders();
+        if (typeof window.handleExplicitSignOut === "function") {
+          window.handleExplicitSignOut();
+        }
         await signOut(auth);
         if (typeof window.showToast === "function") {
           window.showToast("ออกจากระบบบัญชี Google แล้ว");
@@ -782,7 +789,18 @@ Bangkok 10330, Thailand
       }
     }
 
-    function updateCloudState(state, errMsg = "") {
+    let adminOrdersHealth = "idle";
+
+    function updateCloudState(state, errMsg = "", source = "general") {
+      if (source === "orders") {
+        adminOrdersHealth = state;
+      } else if (
+        state === "connected" &&
+        isOwnerEmail(auth.currentUser) &&
+        (adminOrdersHealth === "permission-denied" || adminOrdersHealth === "error")
+      ) {
+        return;
+      }
       if (typeof window.handleFirebaseCloudStatus === "function") {
         window.handleFirebaseCloudStatus(state, errMsg);
       }
@@ -888,35 +906,119 @@ Bangkok 10330, Thailand
     }
 
     function unsubscribeAdminOrders() {
+      if (adminReconnectTimer) {
+        clearTimeout(adminReconnectTimer);
+        adminReconnectTimer = null;
+      }
       if (adminOrdersUnsubscribe) {
         adminOrdersUnsubscribe();
         adminOrdersUnsubscribe = null;
       }
+      adminOrdersSubscribedUid = null;
     }
 
-    function subscribeAdminOrders() {
-      unsubscribeAdminOrders();
-      if (!isOwnerEmail(auth.currentUser)) {
+    function scheduleAdminOrdersReconnect(delayMs = 5000) {
+      if (adminReconnectTimer || !isOwnerEmail(auth.currentUser)) return;
+      adminReconnectTimer = setTimeout(() => {
+        adminReconnectTimer = null;
+        if (isOwnerEmail(auth.currentUser)) {
+          subscribeAdminOrders({ force: true });
+          fetchAdminOrdersOnce("reconnect");
+        }
+      }, delayMs);
+    }
+
+    async function fetchAdminOrdersOnce(reason = "manual") {
+      if (!isOwnerEmail(auth.currentUser)) return null;
+      try {
+        const snaps = await getDocs(collection(db, "orders"));
+        const list = [];
+        snaps.forEach((docSnap) => {
+          list.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+        const fromCache = Boolean(snaps.metadata?.fromCache);
+        adminLastSyncAt = Date.now();
+        updateCloudState(fromCache && !navigator.onLine ? "error" : "connected", "", "orders");
+        if (typeof window.handleFirebaseOrdersUpdate === "function") {
+          window.handleFirebaseOrdersUpdate(list, {
+            fromCache,
+            verifiedServerEmpty: !fromCache && list.length === 0 && navigator.onLine,
+            source: `getDocs:${reason}`
+          });
+        }
+        return list;
+      } catch (err) {
+        const code = err?.code || "";
+        console.warn(`Firestore getDocs(${reason}) notice:`, code, err?.message);
+        updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code, "orders");
+        return null;
+      }
+    }
+
+    function subscribeAdminOrders(opts = {}) {
+      const user = auth.currentUser;
+      if (!isOwnerEmail(user)) {
         return;
       }
-      const ordersQuery = query(collection(db, "orders"), orderBy("timestamp", "desc"));
+      // Keep single active listener intact if already subscribed for the same admin UID
+      if (adminOrdersUnsubscribe && adminOrdersSubscribedUid === user.uid && !opts.force) {
+        return;
+      }
+      unsubscribeAdminOrders();
+      adminOrdersSubscribedUid = user.uid;
+
+      const ordersColRef = collection(db, "orders");
       adminOrdersUnsubscribe = onSnapshot(
-        ordersQuery,
-        (snapshot) => {
-          updateCloudState("connected");
+        ordersColRef,
+        async (snapshot) => {
+          const fromCache = Boolean(snapshot.metadata?.fromCache);
+          const hasPendingWrites = Boolean(snapshot.metadata?.hasPendingWrites);
           const list = [];
           snapshot.forEach((docSnap) => {
             list.push({ id: docSnap.id, ...docSnap.data() });
           });
           list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+
+          // Guard: if we already have orders in memory/cache and receive an empty snapshot,
+          // verify against Firestore server via getDocs before accepting an empty state.
+          if (list.length === 0 && typeof window.hasExistingAdminOrders === "function" && window.hasExistingAdminOrders()) {
+            if (fromCache || !navigator.onLine) {
+              console.warn("Firestore ignored empty cache/offline orders snapshot to preserve dashboard state.");
+              return;
+            }
+            const verifiedList = await fetchAdminOrdersOnce("empty-snapshot-verify");
+            if (verifiedList === null || verifiedList.length > 0) {
+              return;
+            }
+          }
+
+          adminLastSyncAt = Date.now();
+          updateCloudState("connected", "", "orders");
           if (typeof window.handleFirebaseOrdersUpdate === "function") {
-            window.handleFirebaseOrdersUpdate(list);
+            window.handleFirebaseOrdersUpdate(list, {
+              fromCache,
+              hasPendingWrites,
+              verifiedServerEmpty: !fromCache && list.length === 0 && navigator.onLine,
+              source: "onSnapshot"
+            });
           }
         },
         (err) => {
           const code = err?.code || "";
           console.warn("Firestore admin orders listener error:", code, err?.message);
-          updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code);
+          updateCloudState(code === "permission-denied" ? "permission-denied" : "error", err?.message || code, "orders");
+          // Tear down broken stream cleanly without clearing cached UI data, then auto-reconnect
+          if (adminOrdersUnsubscribe) {
+            try {
+              adminOrdersUnsubscribe();
+            } catch {}
+            adminOrdersUnsubscribe = null;
+            adminOrdersSubscribedUid = null;
+          }
+          if (code !== "permission-denied") {
+            scheduleAdminOrdersReconnect(5000);
+          }
         }
       );
     }
@@ -1040,10 +1142,49 @@ Bangkok 10330, Thailand
       updateProductStockOnOrder,
       subscribeAdminOrders,
       unsubscribeAdminOrders,
+      refreshAdminOrders: fetchAdminOrdersOnce,
       subscribeCustomerOrders,
       unsubscribeCustomerOrders,
       findOrder: findOrderInFirestore
     };
+
+    // Recover & re-sync Firestore when returning to tab or restoring internet connectivity
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && isOwnerEmail(auth.currentUser)) {
+        if (!adminOrdersUnsubscribe) {
+          subscribeAdminOrders({ force: true });
+        }
+        fetchAdminOrdersOnce("visibilitychange");
+      }
+    });
+
+    window.addEventListener("online", () => {
+      if (isOwnerEmail(auth.currentUser)) {
+        updateCloudState("connected");
+        if (!adminOrdersUnsubscribe) {
+          subscribeAdminOrders({ force: true });
+        }
+        fetchAdminOrdersOnce("online");
+      }
+    });
+
+    // Periodic 2.5-minute health sync while tab is visible and admin is not actively typing
+    if (!adminSyncIntervalId) {
+      adminSyncIntervalId = setInterval(() => {
+        if (document.visibilityState !== "visible") return;
+        if (!isOwnerEmail(auth.currentUser)) return;
+        if (typeof window.isAdminEditingDashboard === "function" && window.isAdminEditingDashboard()) {
+          return;
+        }
+        if (!adminOrdersUnsubscribe) {
+          subscribeAdminOrders({ force: true });
+        }
+        const staleMs = Date.now() - adminLastSyncAt;
+        if (staleMs >= 120000 || !adminLastSyncAt) {
+          fetchAdminOrdersOnce("interval");
+        }
+      }, 150000);
+    }
 
     // Start live visitor & catalog sync immediately on module load
     subscribeSiteMetrics();

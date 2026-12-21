@@ -375,16 +375,80 @@ let pendingSlipFileName = "";
 // FIREBASE GOOGLE AUTHENTICATION STATE & UI SYNC
 // ============================================================================
 const ADMIN_OWNER_EMAIL = "propolovexyz@gmail.com";
+const FL_ORDERS_CACHE_KEY = "fl_orders_cache";
+
+function loadOrdersCache() {
+  try {
+    const raw = localStorage.getItem(FL_ORDERS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOrdersCache(ordersList) {
+  if (!Array.isArray(ordersList) || ordersList.length === 0) return;
+  try {
+    localStorage.setItem(FL_ORDERS_CACHE_KEY, JSON.stringify(ordersList));
+  } catch (err) {
+    // Fallback: keep essential fields if full slip base64 data exceeds localStorage quota
+    try {
+      const compact = ordersList.map((o) => ({
+        ...o,
+        slipDataUrl: o.slipDataUrl && String(o.slipDataUrl).length > 4000 ? "" : o.slipDataUrl
+      }));
+      localStorage.setItem(FL_ORDERS_CACHE_KEY, JSON.stringify(compact));
+    } catch {
+      console.warn("Unable to persist fl_orders_cache:", err?.message || err);
+    }
+  }
+}
+
 let currentGoogleUser = null;
 let firebaseAuthResolved = false;
-let cloudOrders = [];
+let cloudOrders = loadOrdersCache();
 let hasCloudOrdersSnapshot = false;
+let pendingDashboardRefresh = false;
 let customerCloudOrders = [];
 let hasCustomerCloudOrdersSnapshot = false;
 let cloudMetrics = { visitors: 0, pageviews: 0, loaded: false };
 let cloudConnectionState = "connecting";
 let cloudLastErrorMsg = "";
 let visitDispatchedToCloud = false;
+
+window.hasExistingAdminOrders = function hasExistingAdminOrders() {
+  return cloudOrders.length > 0 || loadOrdersCache().length > 0;
+};
+
+window.isAdminEditingDashboard = function isAdminEditingDashboard() {
+  const active = document.activeElement;
+  if (!active) return false;
+  return Boolean(active.closest("#admin-dashboard-content") && active.matches("input, textarea, select"));
+};
+
+function renderDashboardSafe() {
+  if (!isAdminAuthenticated()) return;
+  if (window.isAdminEditingDashboard()) {
+    pendingDashboardRefresh = true;
+    return;
+  }
+  pendingDashboardRefresh = false;
+  renderDashboard();
+}
+
+document.addEventListener("focusout", (e) => {
+  if (!pendingDashboardRefresh) return;
+  if (e.target && e.target.closest?.("#admin-dashboard-content")) {
+    setTimeout(() => {
+      if (pendingDashboardRefresh && !window.isAdminEditingDashboard() && isAdminAuthenticated()) {
+        pendingDashboardRefresh = false;
+        renderDashboard();
+      }
+    }, 180);
+  }
+});
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -423,15 +487,30 @@ function renderAvatarHtml(user, sizePx = 26) {
   return escapeHtml(initial);
 }
 
+window.handleExplicitSignOut = function handleExplicitSignOut() {
+  hasCloudOrdersSnapshot = false;
+  hasCustomerCloudOrdersSnapshot = false;
+};
+
 window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {}) {
+  const prevEmail = (currentGoogleUser?.email || "").trim().toLowerCase();
+  const nextEmail = (user?.email || "").trim().toLowerCase();
   currentGoogleUser = user || null;
   firebaseAuthResolved = true;
-  if (!user) {
-    customerCloudOrders = [];
+
+  if (!user && prevEmail) {
     hasCustomerCloudOrdersSnapshot = false;
   }
-  if (!isAdminAuthenticated()) {
-    cloudOrders = [];
+  // Never clear cloudOrders on transient auth updates; hydrate from fl_orders_cache if needed for owner
+  if (isAdminAuthenticated()) {
+    if (cloudOrders.length === 0) {
+      const cached = loadOrdersCache();
+      if (cached.length > 0) {
+        cloudOrders = cached;
+      }
+    }
+  } else if (prevEmail === ADMIN_OWNER_EMAIL && nextEmail && nextEmail !== ADMIN_OWNER_EMAIL) {
+    // Switched to a non-owner account: hide/protect view while keeping local cache untouched
     hasCloudOrdersSnapshot = false;
   }
   syncAdminNavVisibility();
@@ -472,7 +551,7 @@ window.handleFirebaseCloudStatus = function handleFirebaseCloudStatus(state, err
   cloudConnectionState = state || "connected";
   cloudLastErrorMsg = errMsg || "";
   if (isAdminAuthenticated()) {
-    renderDashboard();
+    renderDashboardSafe();
   }
 };
 
@@ -483,15 +562,45 @@ window.handleFirebaseMetricsUpdate = function handleFirebaseMetricsUpdate(metric
     loaded: true
   };
   if (isAdminAuthenticated()) {
-    renderDashboard();
+    renderDashboardSafe();
   }
 };
 
-window.handleFirebaseOrdersUpdate = function handleFirebaseOrdersUpdate(ordersList) {
+window.handleFirebaseOrdersUpdate = function handleFirebaseOrdersUpdate(ordersList, meta = {}) {
   if (!isAdminAuthenticated()) return;
-  cloudOrders = Array.isArray(ordersList) ? ordersList : [];
-  hasCloudOrdersSnapshot = true;
-  renderDashboard();
+  const incoming = Array.isArray(ordersList) ? ordersList : [];
+  const cached = loadOrdersCache();
+  const existingCount = cloudOrders.length;
+
+  // Never wipe existing non-empty orders with an empty cached/offline/unverified snapshot
+  if (incoming.length === 0) {
+    if (meta.fromCache || !navigator.onLine) {
+      if (existingCount === 0 && cached.length > 0) {
+        cloudOrders = cached;
+        hasCloudOrdersSnapshot = true;
+        renderDashboardSafe();
+      }
+      return;
+    }
+    if ((existingCount > 0 || cached.length > 0) && !meta.verifiedServerEmpty) {
+      if (existingCount === 0 && cached.length > 0) {
+        cloudOrders = cached;
+        hasCloudOrdersSnapshot = true;
+        renderDashboardSafe();
+      }
+      return;
+    }
+  }
+
+  if (incoming.length > 0) {
+    cloudOrders = incoming;
+    hasCloudOrdersSnapshot = true;
+    saveOrdersCache(incoming);
+  } else if (meta.verifiedServerEmpty && navigator.onLine && !meta.fromCache) {
+    cloudOrders = [];
+    hasCloudOrdersSnapshot = true;
+  }
+  renderDashboardSafe();
 };
 
 window.handleFirebaseProductsUpdate = function handleFirebaseProductsUpdate(cloudList) {
@@ -512,8 +621,7 @@ window.handleFirebaseProductsUpdate = function handleFirebaseProductsUpdate(clou
   updateStoreFilterBadges();
   renderProducts();
   if (isAdminAuthenticated()) {
-    renderDashboard();
-    renderAdminInventory();
+    renderDashboardSafe();
   }
 };
 
@@ -675,13 +783,25 @@ function getWebhookUrl() {
 }
 
 function getStoredOrders() {
-  if (hasCloudOrdersSnapshot && isAdminAuthenticated()) {
-    return cloudOrders;
+  if (isAdminAuthenticated()) {
+    if (cloudOrders.length > 0) {
+      return cloudOrders;
+    }
+    const cached = loadOrdersCache();
+    if (cached.length > 0) {
+      cloudOrders = cached;
+      return cloudOrders;
+    }
+    if (hasCloudOrdersSnapshot) {
+      return cloudOrders;
+    }
   }
   try {
-    return JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
+    const local = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
+    if (Array.isArray(local) && local.length > 0) return local;
+    return isAdminAuthenticated() ? loadOrdersCache() : [];
   } catch {
-    return [];
+    return isAdminAuthenticated() ? loadOrdersCache() : [];
   }
 }
 
@@ -1392,8 +1512,12 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
     nextPayload.stockDeducted = false;
   }
 
-  // Optimistic local state update (cloudOrders + localStorage fallback)
+  // Optimistic local state update (cloudOrders + fl_orders_cache + localStorage fallback)
+  if (cloudOrders.length === 0) {
+    cloudOrders = loadOrdersCache();
+  }
   cloudOrders = cloudOrders.map((o) => (o.orderId === orderId ? { ...o, ...nextPayload } : o));
+  saveOrdersCache(cloudOrders);
   try {
     const localList = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
     const nextLocal = localList.map((o) => (o.orderId === orderId ? { ...o, ...nextPayload } : o));
