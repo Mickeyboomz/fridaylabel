@@ -4,17 +4,17 @@
   --bg-ivory: #faf8f6;
   --bg-sand: #f4f0eb;
 
-  --slate-blue: #6f8ca3;
-  --slate-blue-hover: #5d7990;
+  --slate-blue: #4b687e;
+  --slate-blue-hover: #3d576b;
   --slate-blue-soft: #f0f4f7;
 
   --dusty-rose: #d8b4bc;
   --dusty-rose-soft: #f8f1f3;
-  --dusty-rose-text: #8d5c67;
+  --dusty-rose-text: #784853;
 
   --ink: #1c1c1e;
   --ink-strong: #1c1c1e;
-  --muted: #6e6e73;
+  --muted: #525258;
 
   --border: #eae6e1;
   --border-strong: #d8d2ca;
@@ -93,16 +93,6 @@ h2 {
   font-weight: 400;
   letter-spacing: 0.05em;
   color: var(--ink);
-}
-
-.promo-ribbon code {
-  background: var(--dusty-rose-soft);
-  border: 1px solid var(--dusty-rose);
-  padding: 1px 8px;
-  border-radius: var(--radius-none);
-  color: var(--ink);
-  font-weight: 500;
-  letter-spacing: 0.06em;
 }
 
 /* Sticky Editorial Header */
@@ -278,7 +268,6 @@ nav a.active {
 
 /* Primary & Architectural Buttons */
 .btn-primary,
-.btn-secondary,
 .btn-sm {
   display: inline-flex;
   align-items: center;
@@ -309,19 +298,6 @@ nav a.active {
 .btn-primary:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.btn-secondary {
-  background: var(--bg-white);
-  color: var(--ink);
-  border: 1px solid var(--border-strong);
-  padding: 12px 22px;
-  font-size: 0.86rem;
-}
-
-.btn-secondary:hover {
-  background: var(--bg-ivory);
-  border-color: var(--ink);
 }
 
 .btn-sm {
@@ -470,18 +446,6 @@ nav a.active {
   font-size: 0.9rem;
   font-weight: 300;
   margin-top: 6px;
-}
-
-/* Scroll Reveal */
-.reveal-section {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.5s ease, transform 0.5s ease;
-}
-
-.reveal-section.is-visible {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 /* =========================================================
@@ -810,7 +774,7 @@ nav a.active {
 .qv-badge-soldout {
   background: #f1f1f2;
   border: 1px solid #d4d4d8;
-  color: #6e6e73;
+  color: var(--muted);
 }
 
 .qv-badge-ok {
@@ -836,14 +800,14 @@ nav a.active {
 
 .size-chip .qv-chip-tag.is-soldout {
   background: #e9e9ec;
-  color: #6e6e73;
+  color: var(--muted);
   border: 1px solid #cfcfd4;
 }
 
 .size-chip.selected .qv-chip-tag.is-low {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--slate-blue-hover);
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.6);
+  border-color: rgba(255, 255, 255, 0.75);
 }
 
 /* Lookbook Editorial Strip & Portal Cards */
@@ -1758,6 +1722,7 @@ textarea:focus {
 .qr-payment-card img.qr-img {
   width: 100%;
   max-width: 220px;
+  height: auto;
   border-radius: var(--radius-none);
   border: 1px solid var(--border);
   margin: 8px auto;
@@ -2987,11 +2952,6 @@ footer {
     color: var(--slate-blue);
     border-top-color: var(--slate-blue);
     background: var(--bg-ivory);
-  }
-  .mnav-icon {
-    position: relative;
-    font-size: 0.72rem;
-    line-height: 1.1;
   }
   .mnav-label {
     font-size: 0.7rem;

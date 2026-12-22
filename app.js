@@ -317,6 +317,15 @@ function getProductImageAlt(product) {
   return parts.join(" · ");
 }
 
+function getProductImageDimensions(product) {
+  const src = String(product?.image || "");
+  if (src.includes("prod-boy-shirt-single")) return { width: 760, height: 520 };
+  if (src.includes("prod-girl-top-single")) return { width: 740, height: 485 };
+  if (src.includes("lookbook-girl")) return { width: 222, height: 520 };
+  if (src.includes("lookbook-boy")) return { width: 864, height: 1152 };
+  return { width: 1024, height: 1024 };
+}
+
 function getSizeStock(product, size) {
   if (!product) return 0;
   if (product.sizeStock && product.sizeStock[size] !== undefined) {
@@ -602,7 +611,7 @@ function renderAvatarHtml(user, sizePx = 26) {
   const initial = (user?.name || user?.email || "G").trim().charAt(0).toUpperCase();
   if (user?.picture) {
     const safePic = escapeHtml(user.picture);
-    return `<img src="${safePic}" alt="${safeName}" referrerpolicy="no-referrer" onerror="this.remove();" style="width:${sizePx}px;height:${sizePx}px;" />`;
+    return `<img src="${safePic}" alt="${safeName}" width="${sizePx}" height="${sizePx}" decoding="async" referrerpolicy="no-referrer" onerror="this.remove();" style="width:${sizePx}px;height:${sizePx}px;" />`;
   }
   return escapeHtml(initial);
 }
@@ -1094,10 +1103,11 @@ function renderProducts() {
   listEl.innerHTML = filtered
     .map((item) => {
       const totalStock = (item.sizes || []).reduce((acc, sz) => acc + getSizeStock(item, sz), 0);
+      const dims = getProductImageDimensions(item);
       return `
         <article class="product-card" data-quickview="${escapeHtml(String(item.id))}" role="button" tabindex="0" aria-label="ดูรายละเอียด ${escapeHtml(item.name)}">
           <div class="product-media">
-            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(getProductImageAlt(item))}" loading="lazy" />
+            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(getProductImageAlt(item))}" width="${dims.width}" height="${dims.height}" loading="lazy" decoding="async" />
           </div>
           <div class="product-minimal-info">
             <h3>${escapeHtml(item.name)}</h3>
@@ -1331,7 +1341,7 @@ function renderCart() {
         if (!prod) return "";
         return `
           <div class="cart-item">
-            <img src="${escapeHtml(prod.image)}" alt="${escapeHtml(getProductImageAlt(prod))}" />
+            <img src="${escapeHtml(prod.image)}" alt="${escapeHtml(getProductImageAlt(prod))}" width="52" height="64" loading="lazy" decoding="async" />
             <div class="cart-item-info">
               <div class="cart-item-title">${prod.name}</div>
               <div class="cart-item-sub">ไซซ์ ${item.size} · ${formatBaht(prod.price)}/ชิ้น</div>
@@ -1516,35 +1526,6 @@ document.addEventListener("click", (e) => {
   }
 });
 
-function renderQRPattern(amount) {
-  const svg = document.getElementById("qr-svg");
-  if (!svg) return;
-  const seed = Math.max(101, Math.round(amount) + 7919);
-  const cells = [];
-  const size = 15;
-  const cellPx = 8;
-
-  const isFinder = (r, c) =>
-    (r < 4 && c < 4) || (r < 4 && c >= size - 4) || (r >= size - 4 && c < 4);
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      let dark = false;
-      if (isFinder(r, c)) {
-        const lr = r >= size - 4 ? r - (size - 4) : r;
-        const lc = c >= size - 4 ? c - (size - 4) : c;
-        dark = lr === 0 || lr === 3 || lc === 0 || lc === 3 || (lr >= 1 && lr <= 2 && lc >= 1 && lc <= 2 && (lr === 1 || lc === 2));
-      } else {
-        dark = ((r * 31 + c * 17 + seed) % 11) < 5;
-      }
-      if (dark) {
-        cells.push(`<rect x="${c * cellPx}" y="${r * cellPx}" width="${cellPx - 0.6}" height="${cellPx - 0.6}" rx="1.2" fill="#1e293b"/>`);
-      }
-    }
-  }
-  svg.innerHTML = cells.join("");
-}
-
 // Drawer open / close
 function openDrawer() {
   if (typeof closeAiChat === "function") closeAiChat();
@@ -1562,9 +1543,6 @@ document.getElementById("close-drawer-btn").addEventListener("click", closeDrawe
 document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
 document.getElementById("drawer-go-checkout").addEventListener("click", () => {
   closeDrawer();
-  navigateTo("checkout");
-});
-document.getElementById("hero-open-checkout")?.addEventListener("click", () => {
   navigateTo("checkout");
 });
 
@@ -2053,7 +2031,7 @@ function buildA6ShippingLabelHtml(order) {
     <div class="a6-label-sheet">
       <div class="a6-label-top">
         <div class="a6-brand">
-          <img src="./assets/logo.png" alt="Friday Label" />
+          <img src="./assets/logo.png" alt="Friday Label" width="36" height="36" decoding="async" />
           <div>
             <strong>FRIDAY LABEL</strong>
             <span>KIDS FASHION · SIAM PARAGON</span>
@@ -2164,7 +2142,7 @@ function openSlipLightbox(orderId) {
     <div style="text-align: center; margin-bottom: 14px;">
       ${
         order.slipDataUrl
-          ? `<img src="${escapeHtml(order.slipDataUrl)}" alt="Slip ${escapeHtml(order.orderId)}" style="max-width: 100%; max-height: 340px; border: 1px solid #EAE6E1;" />`
+          ? `<img src="${escapeHtml(order.slipDataUrl)}" alt="Slip ${escapeHtml(order.orderId)}" loading="lazy" decoding="async" style="max-width: 100%; max-height: 340px; border: 1px solid #EAE6E1;" />`
           : `<p style="color: var(--muted); padding: 24px; background: #FAF8F6; border: 1px solid #EAE6E1;">ไม่มีรูปสลิปแนบในออเดอร์นี้</p>`
       }
     </div>
@@ -2296,8 +2274,8 @@ function renderAdminSlips() {
           const displayOrderId = o.orderId || o.docId || o.id || "";
           const firestoreDocId = o.docId || o.id || o.orderId || "";
           const thumb = o.slipDataUrl
-            ? `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(displayOrderId)}" title="คลิกดูสลิปขนาดเต็ม"><img src="${escapeHtml(o.slipDataUrl)}" alt="สลิป ${escapeHtml(displayOrderId)}" /></button>`
-            : `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(displayOrderId)}" style="width:72px;height:92px;border:1px solid #EAE6E1;font-size:0.72rem;color:#6E6E73;">ไม่มีสลิป</button>`;
+            ? `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(displayOrderId)}" title="คลิกดูสลิปขนาดเต็ม"><img src="${escapeHtml(o.slipDataUrl)}" alt="สลิป ${escapeHtml(displayOrderId)}" width="74" height="94" loading="lazy" decoding="async" /></button>`
+            : `<button type="button" class="slip-thumb-btn" data-view-slip="${escapeHtml(displayOrderId)}" style="width:72px;height:92px;border:1px solid #EAE6E1;font-size:0.72rem;color:var(--muted);">ไม่มีสลิป</button>`;
 
           return `
             <div class="slip-admin-card" data-doc-id="${escapeHtml(firestoreDocId)}" data-order-id="${escapeHtml(displayOrderId)}">
@@ -2482,7 +2460,7 @@ function renderDashboard() {
   let cloudBadgeColor = "#4A6B5D";
   if (cloudConnectionState === "connecting") {
     cloudBadgeText = "กำลังเชื่อมต่อ Firebase...";
-    cloudBadgeColor = "#6E6E73";
+    cloudBadgeColor = "#525258";
   } else if (cloudConnectionState === "permission-denied") {
     cloudBadgeText = "ตรวจสอบ Firestore Rules";
     cloudBadgeColor = "#991b1b";
@@ -2750,7 +2728,7 @@ function renderAdminInventory() {
 
       return `
         <div class="inv-item-card ${isActive ? "" : "is-paused"}">
-          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" class="inv-item-thumb" />
+          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" class="inv-item-thumb" width="76" height="98" loading="lazy" decoding="async" />
           <div>
             <div class="inv-item-head">
               <div>
@@ -3197,13 +3175,14 @@ function openProductModal(productId) {
     if (curStock <= 0) {
       statusBadgeHtml = `<span class="qv-badge qv-badge-soldout">SOLD OUT</span>`;
       stockSummaryText = `ไซซ์ ${escapeHtml(chosenSize)} · สินค้าหมดชั่วคราว (0 ชิ้น)`;
-      stockColor = "#6E6E73";
+      stockColor = "var(--muted)";
     } else if (curStock < 2) {
       statusBadgeHtml = `<span class="qv-badge qv-badge-low">LOW STOCK</span>`;
       stockSummaryText = `ไซซ์ ${escapeHtml(chosenSize)} · เหลือน้อยกว่า 2 ชิ้น (เหลือเพียง ${curStock} ชิ้น)`;
       stockColor = "var(--dusty-rose-text)";
     }
 
+    const qvDims = getProductImageDimensions(p);
     openModal(`
       <div class="qv-shell">
         <div class="qv-topbar">
@@ -3212,7 +3191,7 @@ function openProductModal(productId) {
         </div>
         <div class="qv-grid">
           <div class="qv-media">
-            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" />
+            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" width="${qvDims.width}" height="${qvDims.height}" decoding="async" />
           </div>
           <div class="qv-body">
             <h3 class="qv-title">${escapeHtml(p.name)}</h3>
@@ -3337,7 +3316,7 @@ function buildEReceiptHtml(order) {
     <div class="e-receipt-sheet">
       <div class="e-receipt-head">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="./assets/logo.png" alt="Friday Label" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
+          <img src="./assets/logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
           <div>
             <strong style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; letter-spacing: 0.08em; display: block;">FRIDAY LABEL — MAISON ENFANT</strong>
             <span style="font-size: 0.74rem; color: var(--muted);">Siam Paragon · Kids' Planet Zone, 3rd Floor · Bangkok 10330</span>
