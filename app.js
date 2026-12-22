@@ -306,6 +306,17 @@ function normalizeProductRecord(raw) {
 
 let products = DEFAULT_PRODUCTS.map((p) => normalizeProductRecord(p));
 
+function getProductImageAlt(product) {
+  if (!product) return "เสื้อผ้าเด็กแฟชั่น Friday Label";
+  const parts = [
+    `Friday Label ${product.name || ""}`.trim(),
+    product.kindLabel || "",
+    product.label || "",
+    product.fabric ? `เนื้อผ้า ${product.fabric}` : ""
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
+
 function getSizeStock(product, size) {
   if (!product) return 0;
   if (product.sizeStock && product.sizeStock[size] !== undefined) {
@@ -1086,7 +1097,7 @@ function renderProducts() {
       return `
         <article class="product-card" data-quickview="${escapeHtml(String(item.id))}" role="button" tabindex="0" aria-label="ดูรายละเอียด ${escapeHtml(item.name)}">
           <div class="product-media">
-            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" />
+            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(getProductImageAlt(item))}" loading="lazy" />
           </div>
           <div class="product-minimal-info">
             <h3>${escapeHtml(item.name)}</h3>
@@ -1320,7 +1331,7 @@ function renderCart() {
         if (!prod) return "";
         return `
           <div class="cart-item">
-            <img src="${prod.image}" alt="${prod.name}" />
+            <img src="${escapeHtml(prod.image)}" alt="${escapeHtml(getProductImageAlt(prod))}" />
             <div class="cart-item-info">
               <div class="cart-item-title">${prod.name}</div>
               <div class="cart-item-sub">ไซซ์ ${item.size} · ${formatBaht(prod.price)}/ชิ้น</div>
@@ -2739,7 +2750,7 @@ function renderAdminInventory() {
 
       return `
         <div class="inv-item-card ${isActive ? "" : "is-paused"}">
-          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="inv-item-thumb" />
+          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" class="inv-item-thumb" />
           <div>
             <div class="inv-item-head">
               <div>
@@ -3201,7 +3212,7 @@ function openProductModal(productId) {
         </div>
         <div class="qv-grid">
           <div class="qv-media">
-            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" />
+            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" />
           </div>
           <div class="qv-body">
             <h3 class="qv-title">${escapeHtml(p.name)}</h3>
