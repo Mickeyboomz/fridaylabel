@@ -831,12 +831,23 @@ window.handleFirebaseOrdersUpdate = function handleFirebaseOrdersUpdate(ordersLi
   renderDashboardSafe();
 };
 
-window.handleFirebaseProductsUpdate = function handleFirebaseProductsUpdate(cloudList) {
+let deletedCatalogIds = new Set();
+
+window.handleFirebaseProductsUpdate = function handleFirebaseProductsUpdate(cloudList, meta = {}) {
+  if (Array.isArray(meta?.deletedDefaultIds)) {
+    deletedCatalogIds = new Set(meta.deletedDefaultIds.map((x) => String(x)));
+  }
   const byId = new Map();
-  DEFAULT_PRODUCTS.forEach((p) => byId.set(String(p.id), normalizeProductRecord(p)));
+  DEFAULT_PRODUCTS.forEach((p) => {
+    const key = String(p.id);
+    if (!deletedCatalogIds.has(key)) {
+      byId.set(key, normalizeProductRecord(p));
+    }
+  });
   (cloudList || []).forEach((cp) => {
     if (!cp || cp.id === undefined) return;
     const key = String(cp.id);
+    if (deletedCatalogIds.has(key)) return;
     const base = byId.get(key) || {};
     byId.set(key, normalizeProductRecord({ ...base, ...cp }));
   });
@@ -3061,9 +3072,16 @@ function openProductEditorModal(productId = null) {
         <label for="pe-desc">คำอธิบายสินค้า</label>
         <textarea id="pe-desc" rows="2">${escapeHtml(existing?.desc || "ปักโลโก้ Friday Label ประจำแบรนด์ ผ้านุ่มละมุนใส่สบาย")}</textarea>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap;">
-        <button type="button" class="btn-outline-sm" id="pe-cancel-btn">ยกเลิก</button>
-        <button type="submit" class="btn-primary" id="pe-submit-btn">บันทึกขึ้น Firestore</button>
+      <div class="pe-modal-footer ${existing && isAdminAuthenticated() ? "" : "is-create"}">
+        ${
+          existing && isAdminAuthenticated()
+            ? `<button type="button" class="btn-danger-outline" id="pe-delete-btn">ลบสินค้า</button>`
+            : ""
+        }
+        <div class="pe-modal-actions">
+          <button type="button" class="btn-outline-sm" id="pe-cancel-btn">ยกเลิก</button>
+          <button type="submit" class="btn-primary" id="pe-submit-btn">บันทึกขึ้น Firestore</button>
+        </div>
       </div>
     </form>
   `);
@@ -3149,6 +3167,51 @@ function openProductEditorModal(productId = null) {
 
   document.getElementById("pe-close-btn")?.addEventListener("click", closeModal);
   document.getElementById("pe-cancel-btn")?.addEventListener("click", closeModal);
+  document.getElementById("pe-delete-btn")?.addEventListener("click", async () => {
+    if (!existing) return;
+    if (!isAdminAuthenticated()) {
+      showToast("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถลบสินค้าได้");
+      return;
+    }
+    const targetName = existing.name || `#${existing.id}`;
+    if (!confirm(`คุณแน่ใจหรือไม่ที่จะลบสินค้า "${targetName}" ออกจากระบบ? การกระทำนี้ไม่สามารถย้อนกลับได้`)) {
+      return;
+    }
+    if (!window.fridayFirebaseDb?.deleteProduct) {
+      showToast("ระบบ Firestore ยังไม่พร้อมใช้งาน");
+      return;
+    }
+
+    const delBtn = document.getElementById("pe-delete-btn");
+    const cancelBtn = document.getElementById("pe-cancel-btn");
+    if (delBtn) {
+      delBtn.disabled = true;
+      delBtn.textContent = "กำลังลบสินค้า...";
+    }
+    if (peSubmitBtn) peSubmitBtn.disabled = true;
+    if (cancelBtn) cancelBtn.disabled = true;
+
+    try {
+      await window.fridayFirebaseDb.deleteProduct(existing.id);
+      const delIdStr = String(existing.id);
+      deletedCatalogIds.add(delIdStr);
+      products = products.filter((item) => String(item.id) !== delIdStr);
+      updateStoreFilterBadges();
+      renderProducts();
+      renderDashboard();
+      closeModal();
+      showToast(`ลบสินค้า "${targetName}" ออกจากระบบแล้ว`);
+    } catch (err) {
+      console.error("Delete product error:", err?.code || err?.message, err);
+      if (delBtn) {
+        delBtn.disabled = false;
+        delBtn.textContent = "ลบสินค้า";
+      }
+      if (peSubmitBtn) peSubmitBtn.disabled = false;
+      if (cancelBtn) cancelBtn.disabled = false;
+      showToast(`ลบสินค้าไม่สำเร็จ: ${err?.message || err?.code || "Unknown error"}`);
+    }
+  });
   document.getElementById("product-editor-form")?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const cat = document.getElementById("pe-category").value;

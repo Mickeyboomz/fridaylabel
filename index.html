@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223-3" />
+  <link rel="stylesheet" href="./style.css?v=20261223-4" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -724,7 +724,7 @@ Bangkok 10330, Thailand
   <!-- Dedicated E-Receipt Print Mount -->
   <div id="receipt-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js?v=20261223-3" defer></script>
+  <script src="./app.js?v=20261223-4" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -782,10 +782,13 @@ Bangkok 10330, Thailand
     let adminLastSyncAt = 0;
     let customerOrdersUnsubscribe = null;
     let productsUnsubscribe = null;
+    let catalogSettingsUnsubscribe = null;
     let siteMetricsUnsubscribe = null;
     let adminSettingsUnsubscribe = null;
     let adminEmailsList = [ADMIN_OWNER_EMAIL];
     let adminSettingsResolved = false;
+    let latestCloudProducts = [];
+    let deletedDefaultProductIds = [];
 
     function normalizeEmail(email) {
       return String(email || "").trim().toLowerCase();
@@ -1295,6 +1298,31 @@ Bangkok 10330, Thailand
       return null;
     }
 
+    function emitMergedCatalog() {
+      if (typeof window.handleFirebaseProductsUpdate === "function") {
+        window.handleFirebaseProductsUpdate(latestCloudProducts, {
+          deletedDefaultIds: [...deletedDefaultProductIds]
+        });
+      }
+    }
+
+    function subscribeCatalogSettings() {
+      if (catalogSettingsUnsubscribe) return;
+      catalogSettingsUnsubscribe = onSnapshot(
+        doc(db, "settings", "catalog"),
+        (snap) => {
+          const data = snap.exists() ? snap.data() || {} : {};
+          deletedDefaultProductIds = Array.isArray(data.deletedDefaultIds)
+            ? Array.from(new Set(data.deletedDefaultIds.map((x) => String(x).trim()).filter(Boolean)))
+            : [];
+          emitMergedCatalog();
+        },
+        (err) => {
+          console.error("settings/catalog listener:", err?.code || "unknown", err?.message || err);
+        }
+      );
+    }
+
     function subscribeProducts() {
       if (productsUnsubscribe) return;
       productsUnsubscribe = onSnapshot(
@@ -1305,9 +1333,8 @@ Bangkok 10330, Thailand
           snapshot.forEach((docSnap) => {
             list.push({ id: docSnap.data().id ?? docSnap.id, ...docSnap.data() });
           });
-          if (typeof window.handleFirebaseProductsUpdate === "function") {
-            window.handleFirebaseProductsUpdate(list);
-          }
+          latestCloudProducts = list;
+          emitMergedCatalog();
         },
         (err) => {
           console.error(err?.code || "unknown", err?.message || err);
@@ -1325,8 +1352,62 @@ Bangkok 10330, Thailand
         updatedAt: serverTimestamp()
       };
       await setDoc(doc(db, "products", docId), cleanRecord, { merge: true });
+      if (deletedDefaultProductIds.includes(docId)) {
+        deletedDefaultProductIds = deletedDefaultProductIds.filter((id) => id !== docId);
+        await setDoc(
+          doc(db, "settings", "catalog"),
+          {
+            deletedDefaultIds: deletedDefaultProductIds,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      }
       updateCloudState("connected");
       return cleanRecord;
+    }
+
+    async function deleteProductFromFirestore(productId) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถลบสินค้าได้");
+      }
+      const targetIdStr = String(productId ?? "").trim();
+      if (!targetIdStr) {
+        throw new Error("ไม่พบรหัสสินค้าที่ต้องการลบ");
+      }
+      try {
+        await deleteDoc(doc(db, "products", targetIdStr));
+        const numId = Number(targetIdStr);
+        if (Number.isFinite(numId)) {
+          const byNumSnaps = await getDocs(query(collection(db, "products"), where("id", "==", numId)));
+          for (const d of byNumSnaps.docs) {
+            await deleteDoc(d.ref);
+          }
+        }
+        const byStrSnaps = await getDocs(query(collection(db, "products"), where("id", "==", targetIdStr)));
+        for (const d of byStrSnaps.docs) {
+          await deleteDoc(d.ref);
+        }
+        if (!deletedDefaultProductIds.includes(targetIdStr)) {
+          deletedDefaultProductIds = [...deletedDefaultProductIds, targetIdStr];
+        }
+        await setDoc(
+          doc(db, "settings", "catalog"),
+          {
+            deletedDefaultIds: deletedDefaultProductIds,
+            updatedAt: serverTimestamp(),
+            updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+          },
+          { merge: true }
+        );
+        latestCloudProducts = latestCloudProducts.filter((cp) => String(cp.id) !== targetIdStr);
+        emitMergedCatalog();
+        updateCloudState("connected");
+        return { deletedId: targetIdStr };
+      } catch (err) {
+        console.error(err?.code || "unknown", err?.message || err);
+        throw err;
+      }
     }
 
     async function seedProductsToFirestore(productList) {
@@ -1476,6 +1557,7 @@ Bangkok 10330, Thailand
       updateOrder: updateOrderInFirestore,
       deleteOrder: deleteOrderInFirestore,
       saveProduct: saveProductToFirestore,
+      deleteProduct: deleteProductFromFirestore,
       seedProducts: seedProductsToFirestore,
       updateProductStockOnOrder,
       subscribeAdminOrders,
@@ -1529,6 +1611,7 @@ Bangkok 10330, Thailand
 
     // Start live visitor, catalog & admin settings sync immediately on module load
     subscribeSiteMetrics();
+    subscribeCatalogSettings();
     subscribeProducts();
     subscribeAdminSettings();
     if (typeof window.onFridayFirebaseReady === "function") {
