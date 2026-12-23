@@ -1353,6 +1353,56 @@ nav a.active {
   border-top: 1px solid var(--border);
 }
 
+.order-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.order-line-oa-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.btn-line-oa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 9px 18px;
+  background: #2c5e3f;
+  border: 1px solid #2c5e3f;
+  border-radius: 6px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-line-oa:hover {
+  background: #234c33;
+  border-color: #234c33;
+}
+
+@media (max-width: 640px) {
+  .btn-line-oa {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    white-space: normal;
+  }
+}
+
 /* Luxury E-Receipt Modal & Print Layout */
 #receipt-print-root {
   display: none;
