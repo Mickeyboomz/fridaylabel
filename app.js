@@ -3,7 +3,7 @@
 // Real Ordering + Cloud Sheets Sync + 5-Step Journey + 8-Topic Studio + AI Bot
 // ============================================================================
 
-const DEFAULT_WEBHOOK_URL = "";
+const DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzedHVZEJv_PGHQUW5sYr6KlMrrkNPMWX8Vkk5apEpTDY22LlujX54GnG-bnr0kF7I1/exec";
 
 const THAI_MONTHS = [
   "",
@@ -1131,8 +1131,14 @@ function getVisitorMetrics() {
 
 const formatBaht = (num) => `฿${Number(num || 0).toLocaleString("th-TH")}`;
 
+let cloudWebhookUrl = DEFAULT_WEBHOOK_URL;
+
+window.handleFirebaseSheetsUpdate = function handleFirebaseSheetsUpdate(url) {
+  cloudWebhookUrl = String(url || "").trim() || DEFAULT_WEBHOOK_URL;
+};
+
 function getWebhookUrl() {
-  return localStorage.getItem("friday_label_webhook_url") || DEFAULT_WEBHOOK_URL;
+  return cloudWebhookUrl || DEFAULT_WEBHOOK_URL;
 }
 
 function getStoredOrders() {
@@ -1768,11 +1774,12 @@ function syncAdminGateUI() {
 document.getElementById("admin-gate-google-btn")?.addEventListener("click", triggerFirebaseGoogleLogin);
 document.getElementById("admin-logout-btn")?.addEventListener("click", logoutGoogleUser);
 
-const ORDER_STATUSES = ["รอตรวจสลิป", "ยืนยันแล้ว (รอแพ็ก)", "จัดส่งแล้ว", "ยกเลิก / สลิปไม่ถูกต้อง"];
+const ORDER_STATUSES = ["รอตรวจสลิป", "ยืนยันแล้ว (รอแพ็ก)", "กำลังจัดส่ง", "จัดส่งแล้ว", "ยกเลิก / สลิปไม่ถูกต้อง"];
 
 function normalizeOrderStatus(rawStatus) {
   const s = String(rawStatus || "").trim();
   if (s === "จัดส่งแล้ว") return "จัดส่งแล้ว";
+  if (s === "กำลังจัดส่ง" || s.toLowerCase() === "shipping") return "กำลังจัดส่ง";
   if (s === "ยืนยันแล้ว (รอแพ็ก)" || s === "ยืนยันแล้ว / รอแพ็ก") return "ยืนยันแล้ว (รอแพ็ก)";
   if (s.includes("ยกเลิก") || s.includes("ไม่ถูกต้อง")) return "ยกเลิก / สลิปไม่ถูกต้อง";
   return "รอตรวจสลิป";
@@ -1782,6 +1789,9 @@ function getOrderStatusMeta(rawStatus) {
   const normalized = normalizeOrderStatus(rawStatus);
   if (normalized === "จัดส่งแล้ว") {
     return { label: "จัดส่งแล้ว", text: normalized, cls: "status-shipped" };
+  }
+  if (normalized === "กำลังจัดส่ง") {
+    return { label: "กำลังจัดส่ง", text: normalized, cls: "status-shipping" };
   }
   if (normalized === "ยืนยันแล้ว (รอแพ็ก)") {
     return { label: "ยืนยันแล้ว (รอแพ็ก)", text: normalized, cls: "status-packed" };
@@ -2495,6 +2505,7 @@ function renderAdminSlips() {
 
                 <div class="slip-status-actions" role="group" aria-label="จัดการสถานะออเดอร์">
                   <button type="button" class="slip-status-btn btn-confirm-pack ${curStatus === "ยืนยันแล้ว (รอแพ็ก)" ? "active" : ""}" data-confirm-pack="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ยืนยันสลิป / รอแพ็ก</button>
+                  <button type="button" class="slip-status-btn btn-shipping-slip ${curStatus === "กำลังจัดส่ง" ? "active" : ""}" data-shipping-order="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ส่งสินค้า / กำลังจัดส่ง</button>
                   <button type="button" class="slip-status-btn btn-cancel-slip ${curStatus === "ยกเลิก / สลิปไม่ถูกต้อง" ? "active" : ""}" data-cancel-order="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ยกเลิก / สลิปไม่ถูกต้อง</button>
                   <button type="button" class="slip-status-btn btn-delete-order" data-delete-order="${escapeHtml(displayOrderId)}" data-doc-id="${escapeHtml(firestoreDocId)}">ลบออเดอร์</button>
                 </div>
@@ -2562,6 +2573,17 @@ document.getElementById("admin-slips-container")?.addEventListener("click", asyn
         oid,
         { status: "ยืนยันแล้ว (รอแพ็ก)" },
         { deductStock: true, docId, triggerBtn: confirmBtn }
+      );
+      return;
+    }
+    const shippingBtn = e.target.closest("[data-shipping-order]");
+    if (shippingBtn) {
+      const oid = shippingBtn.dataset.shippingOrder;
+      const docId = shippingBtn.dataset.docId || shippingBtn.closest(".slip-admin-card")?.dataset.docId || oid;
+      await updateOrderRecord(
+        oid,
+        { status: "กำลังจัดส่ง" },
+        { docId, triggerBtn: shippingBtn }
       );
       return;
     }
@@ -3564,7 +3586,14 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
       localStorage.setItem("friday_label_orders", JSON.stringify(localOrders));
     } catch {}
 
-    const webhookUrl = getWebhookUrl();
+    let webhookUrl = getWebhookUrl();
+    if (window.fridayFirebaseDb?.getSheetsWebhookUrl) {
+      try {
+        webhookUrl = (await window.fridayFirebaseDb.getSheetsWebhookUrl()) || webhookUrl;
+      } catch (urlErr) {
+        console.error("Firestore getSheetsWebhookUrl error:", urlErr);
+      }
+    }
     if (webhookUrl) {
       try {
         const sheetPayload = { ...payload, slipDataUrl: `[Attached Slip: ${payload.slipFileName}]` };
@@ -3577,7 +3606,9 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
           }),
           new Promise((res) => setTimeout(res, 6000))
         ]);
-      } catch {}
+      } catch (sheetErr) {
+        console.error("Google Sheets webhook fetch error:", sheetErr);
+      }
     }
 
     cart = [];
@@ -4016,35 +4047,65 @@ function openCloudConfigModal() {
   const currentUrl = getWebhookUrl();
   openModal(`
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-      <h3>ตั้งค่าระบบรับออเดอร์ Google Sheets</h3>
+      <h3>ตั้งค่าระบบรับออเดอร์ Google Sheets (Firestore)</h3>
       <button type="button" class="btn-outline-sm" id="cc-close-btn">ปิด</button>
     </div>
     <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 12px;">
-      นำโค้ดจากไฟล์ <code>script.js</code> ในโฟลเดอร์โปรเจกต์ไป Deploy เป็น Google Apps Script Web App แล้ววาง URL ด้านล่าง ระบบจะบันทึกออเดอร์เข้า Google Sheets และแจ้งเตือนได้ทันที
+      URL นี้จัดเก็บใน Firestore (<code>settings/sheets</code>) เพื่อให้ทั้งมือถือและคอมพิวเตอร์ของลูกค้าทุกเครื่องยิงเข้า Google Sheets อัตโนมัติตรงกัน
     </p>
     <div class="form-group">
       <label for="cc-url-input">Google Apps Script Web App URL</label>
-      <input type="url" id="cc-url-input" value="${currentUrl}" placeholder="https://script.google.com/macros/s/.../exec" />
+      <input type="url" id="cc-url-input" value="${escapeHtml(currentUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
     </div>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <button type="button" class="btn-primary" id="cc-save-btn">บันทึกการเชื่อมต่อ</button>
-      <button type="button" class="btn-outline-sm" id="cc-clear-btn">ล้าง URL</button>
+      <button type="button" class="btn-primary" id="cc-save-btn">บันทึกขึ้น Firestore</button>
+      <button type="button" class="btn-outline-sm" id="cc-clear-btn">คืนค่า Default</button>
     </div>
   `);
 
   document.getElementById("cc-close-btn").addEventListener("click", closeModal);
-  document.getElementById("cc-save-btn").addEventListener("click", () => {
+  document.getElementById("cc-save-btn").addEventListener("click", async () => {
     const val = document.getElementById("cc-url-input").value.trim();
-    localStorage.setItem("friday_label_webhook_url", val);
-    renderDashboard();
-    showToast(val ? "บันทึก Google Sheets Webhook URL เรียบร้อย!" : "ใช้โหมดบันทึกลงเบราว์เซอร์");
-    closeModal();
+    const saveBtn = document.getElementById("cc-save-btn");
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "กำลังบันทึก...";
+    }
+    try {
+      if (window.fridayFirebaseDb?.saveSheetsWebhookUrl) {
+        const saved = await window.fridayFirebaseDb.saveSheetsWebhookUrl(val || DEFAULT_WEBHOOK_URL);
+        cloudWebhookUrl = saved;
+      } else {
+        cloudWebhookUrl = val || DEFAULT_WEBHOOK_URL;
+      }
+      renderDashboard();
+      showToast("บันทึก Google Sheets Webhook URL ลง Firestore เรียบร้อยแล้ว!");
+      closeModal();
+    } catch (err) {
+      console.error("saveSheetsWebhookUrl error:", err);
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "บันทึกขึ้น Firestore";
+      }
+      showToast(`บันทึกไม่สำเร็จ: ${err?.message || err?.code || "Unknown error"}`);
+    }
   });
-  document.getElementById("cc-clear-btn").addEventListener("click", () => {
-    localStorage.removeItem("friday_label_webhook_url");
-    renderDashboard();
-    showToast("ล้างค่า Webhook URL แล้ว");
-    closeModal();
+  document.getElementById("cc-clear-btn").addEventListener("click", async () => {
+    const clearBtn = document.getElementById("cc-clear-btn");
+    if (clearBtn) clearBtn.disabled = true;
+    try {
+      if (window.fridayFirebaseDb?.saveSheetsWebhookUrl) {
+        await window.fridayFirebaseDb.saveSheetsWebhookUrl(DEFAULT_WEBHOOK_URL);
+      }
+      cloudWebhookUrl = DEFAULT_WEBHOOK_URL;
+      renderDashboard();
+      showToast("คืนค่า Webhook URL เป็นค่าเริ่มต้นบน Firestore แล้ว");
+      closeModal();
+    } catch (err) {
+      console.error("resetSheetsWebhookUrl error:", err);
+      if (clearBtn) clearBtn.disabled = false;
+      showToast(`คืนค่าไม่สำเร็จ: ${err?.message || err?.code || "Unknown error"}`);
+    }
   });
 }
 

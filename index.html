@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223-5" />
+  <link rel="stylesheet" href="./style.css?v=20261223-7" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -504,6 +504,7 @@
                   <option value="all">ทุกสถานะ</option>
                   <option value="รอตรวจสลิป">รอตรวจสลิป</option>
                   <option value="ยืนยันแล้ว (รอแพ็ก)">ยืนยันแล้ว (รอแพ็ก)</option>
+                  <option value="กำลังจัดส่ง">กำลังจัดส่ง</option>
                   <option value="จัดส่งแล้ว">จัดส่งแล้ว</option>
                   <option value="ยกเลิก / สลิปไม่ถูกต้อง">ยกเลิก / สลิปไม่ถูกต้อง</option>
                 </select>
@@ -823,7 +824,7 @@ Bangkok 10330, Thailand
   <div id="barcode-print-root" aria-hidden="true"></div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="./app.js?v=20261223-5" defer></script>
+  <script src="./app.js?v=20261223-7" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -867,6 +868,7 @@ Bangkok 10330, Thailand
     };
 
     const ADMIN_OWNER_EMAIL = "propolovexyz@gmail.com";
+    const DEFAULT_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzedHVZEJv_PGHQUW5sYr6KlMrrkNPMWX8Vkk5apEpTDY22LlujX54GnG-bnr0kF7I1/exec";
     const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = initializeFirestore(app, { experimentalForceLongPolling: true });
@@ -883,12 +885,14 @@ Bangkok 10330, Thailand
     let customerOrdersUnsubscribe = null;
     let productsUnsubscribe = null;
     let catalogSettingsUnsubscribe = null;
+    let sheetsSettingsUnsubscribe = null;
     let siteMetricsUnsubscribe = null;
     let adminSettingsUnsubscribe = null;
     let adminEmailsList = [ADMIN_OWNER_EMAIL];
     let adminSettingsResolved = false;
     let latestCloudProducts = [];
     let deletedDefaultProductIds = [];
+    let sheetsWebhookUrl = DEFAULT_SHEETS_WEBHOOK_URL;
 
     function normalizeEmail(email) {
       return String(email || "").trim().toLowerCase();
@@ -1839,6 +1843,84 @@ Bangkok 10330, Thailand
       return nextList;
     }
 
+    function subscribeSheetsSettings() {
+      if (sheetsSettingsUnsubscribe) return;
+      const sheetsRef = doc(db, "settings", "sheets");
+      sheetsSettingsUnsubscribe = onSnapshot(
+        sheetsRef,
+        async (snap) => {
+          if (snap.exists()) {
+            const url = String(snap.data()?.webhookUrl || "").trim();
+            sheetsWebhookUrl = url || DEFAULT_SHEETS_WEBHOOK_URL;
+          } else {
+            sheetsWebhookUrl = DEFAULT_SHEETS_WEBHOOK_URL;
+            if (isAdminEmail(auth.currentUser)) {
+              try {
+                await setDoc(
+                  sheetsRef,
+                  {
+                    webhookUrl: DEFAULT_SHEETS_WEBHOOK_URL,
+                    updatedAt: serverTimestamp(),
+                    updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+                  },
+                  { merge: true }
+                );
+              } catch (seedErr) {
+                console.warn("settings/sheets seed notice:", seedErr?.code || seedErr?.message);
+              }
+            }
+          }
+          if (typeof window.handleFirebaseSheetsUpdate === "function") {
+            window.handleFirebaseSheetsUpdate(sheetsWebhookUrl);
+          }
+        },
+        (err) => {
+          console.error("settings/sheets listener:", err?.code || "unknown", err?.message || err);
+        }
+      );
+    }
+
+    async function getSheetsWebhookUrlFromFirestore() {
+      if (sheetsWebhookUrl && sheetsWebhookUrl !== "") {
+        // Still try fresh doc read only if listener hasn't hydrated yet
+        try {
+          const snap = await Promise.race([
+            getDoc(doc(db, "settings", "sheets")),
+            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 2500))
+          ]);
+          if (snap?.exists()) {
+            const url = String(snap.data()?.webhookUrl || "").trim();
+            if (url) {
+              sheetsWebhookUrl = url;
+              return url;
+            }
+          }
+        } catch {}
+      }
+      return sheetsWebhookUrl || DEFAULT_SHEETS_WEBHOOK_URL;
+    }
+
+    async function saveSheetsWebhookUrlToFirestore(newUrl) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบเท่านั้นที่แก้ไข Google Sheets URL ได้");
+      }
+      const cleanUrl = String(newUrl || "").trim() || DEFAULT_SHEETS_WEBHOOK_URL;
+      await setDoc(
+        doc(db, "settings", "sheets"),
+        {
+          webhookUrl: cleanUrl,
+          updatedAt: serverTimestamp(),
+          updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+        },
+        { merge: true }
+      );
+      sheetsWebhookUrl = cleanUrl;
+      if (typeof window.handleFirebaseSheetsUpdate === "function") {
+        window.handleFirebaseSheetsUpdate(sheetsWebhookUrl);
+      }
+      return cleanUrl;
+    }
+
     window.fridayFirebaseAuth = {
       signInWithGoogle,
       signOutUser
@@ -1863,7 +1945,9 @@ Bangkok 10330, Thailand
       removeAdminEmail: removeAdminEmailFromFirestore,
       getAdminEmails: () => [...adminEmailsList],
       createPosOrder: createPosOrderTransaction,
-      cancelPosOrder: cancelPosOrderTransaction
+      cancelPosOrder: cancelPosOrderTransaction,
+      getSheetsWebhookUrl: getSheetsWebhookUrlFromFirestore,
+      saveSheetsWebhookUrl: saveSheetsWebhookUrlToFirestore
     };
 
     // Recover & re-sync Firestore when returning to tab or restoring internet connectivity
@@ -1904,9 +1988,10 @@ Bangkok 10330, Thailand
       }, 150000);
     }
 
-    // Start live visitor, catalog & admin settings sync immediately on module load
+    // Start live visitor, catalog, sheets & admin settings sync immediately on module load
     subscribeSiteMetrics();
     subscribeCatalogSettings();
+    subscribeSheetsSettings();
     subscribeProducts();
     subscribeAdminSettings();
     if (typeof window.onFridayFirebaseReady === "function") {
