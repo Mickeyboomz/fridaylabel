@@ -1967,6 +1967,128 @@ textarea:focus {
   margin-bottom: 12px;
 }
 
+/* Super Admin Management Card (propolovexyz@gmail.com only) */
+.admin-management-card {
+  margin-top: 26px;
+  padding: 24px;
+  background: var(--bg-ivory);
+  border: 1px solid var(--dusty-rose);
+  border-top: 2px solid var(--slate-blue);
+  border-radius: var(--radius-none);
+}
+
+.admin-management-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-add-form {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  margin-bottom: 16px;
+}
+
+.admin-add-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-none);
+  background: var(--bg-white);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.admin-add-form input:focus {
+  outline: none;
+  border-color: var(--slate-blue);
+}
+
+.admin-emails-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-email-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-none);
+}
+
+.admin-email-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.admin-email-addr {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ink-strong);
+  word-break: break-all;
+}
+
+.admin-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: var(--radius-none);
+}
+
+.admin-role-badge.is-super {
+  background: var(--dusty-rose-soft);
+  border: 1px solid var(--dusty-rose);
+  color: var(--dusty-rose-text);
+}
+
+.admin-role-badge.is-admin {
+  background: var(--slate-blue-soft);
+  border: 1px solid var(--slate-blue);
+  color: var(--slate-blue);
+}
+
+@media (max-width: 640px) {
+  .admin-management-card {
+    padding: 18px 14px;
+  }
+  .admin-add-form {
+    flex-direction: column;
+  }
+  .admin-add-form input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .admin-add-form button {
+    width: 100%;
+  }
+  .admin-email-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .admin-remove-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .slip-admin-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));

@@ -399,6 +399,38 @@ let pendingSlipFileName = "";
 // ============================================================================
 const ADMIN_OWNER_EMAIL = "propolovexyz@gmail.com";
 const FL_ORDERS_CACHE_KEY = "fl_orders_cache";
+const FL_ADMIN_EMAILS_CACHE_KEY = "fl_admin_emails_cache";
+
+function loadAdminEmailsCache() {
+  try {
+    const raw = localStorage.getItem(FL_ADMIN_EMAILS_CACHE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    const set = new Set([ADMIN_OWNER_EMAIL]);
+    if (Array.isArray(arr)) {
+      arr.forEach((em) => {
+        const clean = String(em || "").trim().toLowerCase();
+        if (clean) set.add(clean);
+      });
+    }
+    return Array.from(set);
+  } catch {
+    return [ADMIN_OWNER_EMAIL];
+  }
+}
+
+function saveAdminEmailsCache(list) {
+  try {
+    const set = new Set([ADMIN_OWNER_EMAIL]);
+    (Array.isArray(list) ? list : []).forEach((em) => {
+      const clean = String(em || "").trim().toLowerCase();
+      if (clean) set.add(clean);
+    });
+    localStorage.setItem(FL_ADMIN_EMAILS_CACHE_KEY, JSON.stringify(Array.from(set)));
+  } catch {}
+}
+
+let adminEmailsList = loadAdminEmailsCache();
+let adminSettingsResolved = false;
 
 function loadOrdersCache() {
   try {
@@ -592,15 +624,24 @@ function getGoogleUser() {
   return currentGoogleUser;
 }
 
-function isAdminAuthenticated() {
+function isSuperAdminAuthenticated() {
   const email = (currentGoogleUser?.email || "").trim().toLowerCase();
   return Boolean(email && email === ADMIN_OWNER_EMAIL);
 }
 
+function isAdminAuthenticated() {
+  const email = (currentGoogleUser?.email || "").trim().toLowerCase();
+  return Boolean(email && (email === ADMIN_OWNER_EMAIL || adminEmailsList.includes(email)));
+}
+
 function syncAdminNavVisibility() {
   const isAdmin = isAdminAuthenticated();
+  const isSuper = isSuperAdminAuthenticated();
   document.querySelectorAll(".admin-only-nav").forEach((el) => {
     el.style.display = isAdmin ? "" : "none";
+  });
+  document.querySelectorAll(".super-admin-only").forEach((el) => {
+    el.style.display = isSuper ? "" : "none";
   });
   document.getElementById("mobile-bottom-nav")?.classList.toggle("mobile-nav-4cols", !isAdmin);
   document.querySelector(".portal-grid")?.classList.toggle("single-portal", !isAdmin);
@@ -630,7 +671,10 @@ window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {})
   if (!user && prevEmail) {
     hasCustomerCloudOrdersSnapshot = false;
   }
-  // Never clear cloudOrders on transient auth updates; hydrate from fl_orders_cache if needed for owner
+  const wasPrevAdmin = Boolean(
+    prevEmail && (prevEmail === ADMIN_OWNER_EMAIL || adminEmailsList.includes(prevEmail))
+  );
+  // Never clear cloudOrders on transient auth updates; hydrate from fl_orders_cache if needed for admins
   if (isAdminAuthenticated()) {
     if (cloudOrders.length === 0) {
       const cached = loadOrdersCache();
@@ -638,8 +682,8 @@ window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {})
         cloudOrders = cached;
       }
     }
-  } else if (prevEmail === ADMIN_OWNER_EMAIL && nextEmail && nextEmail !== ADMIN_OWNER_EMAIL) {
-    // Switched to a non-owner account: hide/protect view while keeping local cache untouched
+  } else if (wasPrevAdmin && nextEmail && !isAdminAuthenticated()) {
+    // Switched to a non-admin account: hide/protect view while keeping local cache untouched
     hasCloudOrdersSnapshot = false;
   }
   syncAdminNavVisibility();
@@ -654,7 +698,7 @@ window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {})
     if (user && meta.fromLoginAction) {
       showToast(`เข้าสู่ระบบ Google (${user.name || user.email}) สำเร็จ!`);
     } else if (user) {
-      showToast("หน้า Dashboard สงวนสิทธิ์เฉพาะบัญชีเจ้าของร้านเท่านั้น");
+      showToast("หน้า Dashboard สงวนสิทธิ์เฉพาะผู้ดูแลระบบเท่านั้น");
     }
   } else if (user) {
     localStorage.setItem("friday_label_google_dismissed", "1");
@@ -674,6 +718,33 @@ window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {})
     }
   }
   syncGoogleAuthUI();
+};
+
+window.handleFirebaseAdminsUpdate = function handleFirebaseAdminsUpdate(list, meta = {}) {
+  const set = new Set([ADMIN_OWNER_EMAIL]);
+  (Array.isArray(list) ? list : []).forEach((em) => {
+    const clean = String(em || "").trim().toLowerCase();
+    if (clean) set.add(clean);
+  });
+  adminEmailsList = Array.from(set);
+  if (meta?.resolved) adminSettingsResolved = true;
+  saveAdminEmailsCache(adminEmailsList);
+
+  syncAdminNavVisibility();
+  syncAdminGateUI();
+  renderAdminManager();
+
+  const dashView = document.querySelector('.page-view[data-page="dashboard"]');
+  if (!isAdminAuthenticated() && (dashView?.classList.contains("active") || window.location.hash === "#dashboard" || window.location.hash === "#live-dashboard")) {
+    hasCloudOrdersSnapshot = false;
+    navigateTo("home", null, false);
+    if (window.location.hash === "#dashboard" || window.location.hash === "#live-dashboard") {
+      history.replaceState(null, "", "#home");
+    }
+    if (currentGoogleUser) {
+      showToast("สิทธิ์ผู้ดูแลระบบของคุณถูกยกเลิกแล้ว");
+    }
+  }
 };
 
 window.handleFirebaseCloudStatus = function handleFirebaseCloudStatus(state, errMsg = "") {
@@ -1561,9 +1632,11 @@ function syncAdminGateUI() {
       window.fridayFirebaseDb?.refreshAdminOrders?.("admin-gate-open");
     }
     renderDashboard();
+    renderAdminManager();
   } else {
     gate.style.display = "block";
     dash.style.display = "none";
+    renderAdminManager();
   }
 }
 
@@ -2621,7 +2694,112 @@ function renderDashboard() {
 
   renderAdminSlips();
   renderAdminInventory();
+  renderAdminManager();
 }
+
+function renderAdminManager() {
+  const sectionEl = document.getElementById("admin-management-section");
+  const listEl = document.getElementById("admin-emails-list");
+  if (!sectionEl || !listEl) return;
+
+  if (!isSuperAdminAuthenticated()) {
+    sectionEl.style.display = "none";
+    listEl.innerHTML = "";
+    return;
+  }
+
+  sectionEl.style.display = "";
+  const sorted = [
+    ADMIN_OWNER_EMAIL,
+    ...adminEmailsList.filter((em) => em && em.toLowerCase() !== ADMIN_OWNER_EMAIL).sort()
+  ];
+
+  listEl.innerHTML = sorted
+    .map((email) => {
+      const isSuper = email.toLowerCase() === ADMIN_OWNER_EMAIL;
+      return `
+        <div class="admin-email-row">
+          <div class="admin-email-info">
+            <span class="admin-email-addr">${escapeHtml(email)}</span>
+            <span class="admin-role-badge ${isSuper ? "is-super" : "is-admin"}">
+              ${isSuper ? "Super Admin (หลัก)" : "Admin"}
+            </span>
+          </div>
+          ${
+            isSuper
+              ? ""
+              : `<button type="button" class="btn-outline-sm dash-btn-cancel admin-remove-btn" data-remove-admin-email="${escapeHtml(email)}">ลบสิทธิ์</button>`
+          }
+        </div>
+      `;
+    })
+    .join("");
+}
+
+document.getElementById("add-admin-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!isSuperAdminAuthenticated()) {
+    showToast("สงวนสิทธิ์เฉพาะ Super Admin (propolovexyz@gmail.com) เท่านั้น");
+    return;
+  }
+  const input = document.getElementById("admin-email-input");
+  const btn = document.getElementById("add-admin-btn");
+  const email = (input?.value || "").trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showToast("กรุณากรอกอีเมล Gmail ให้ถูกต้อง");
+    return;
+  }
+  if (!window.fridayFirebaseDb?.addAdminEmail) {
+    showToast("ระบบ Firestore ยังไม่พร้อมใช้งาน");
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "กำลังเพิ่มสิทธิ์...";
+  }
+  try {
+    const updatedList = await window.fridayFirebaseDb.addAdminEmail(email);
+    adminEmailsList = updatedList;
+    saveAdminEmailsCache(adminEmailsList);
+    if (input) input.value = "";
+    renderAdminManager();
+    showToast(`เพิ่มสิทธิ์ผู้ดูแลระบบให้ ${email} เรียบร้อยแล้ว`);
+  } catch (err) {
+    showToast(err?.message || "ไม่สามารถเพิ่มผู้ดูแลระบบได้");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "เพิ่มผู้ดูแลระบบ";
+    }
+  }
+});
+
+document.getElementById("admin-emails-list")?.addEventListener("click", async (e) => {
+  const removeBtn = e.target.closest("[data-remove-admin-email]");
+  if (!removeBtn) return;
+  if (!isSuperAdminAuthenticated()) {
+    showToast("สงวนสิทธิ์เฉพาะ Super Admin เท่านั้น");
+    return;
+  }
+  const targetEmail = (removeBtn.dataset.removeAdminEmail || "").trim().toLowerCase();
+  if (!targetEmail || targetEmail === ADMIN_OWNER_EMAIL) return;
+  if (!confirm(`ต้องการลบสิทธิ์ผู้ดูแลระบบของ "${targetEmail}" ใช่หรือไม่?`)) return;
+  if (!window.fridayFirebaseDb?.removeAdminEmail) return;
+
+  removeBtn.disabled = true;
+  removeBtn.textContent = "กำลังลบ...";
+  try {
+    const updatedList = await window.fridayFirebaseDb.removeAdminEmail(targetEmail);
+    adminEmailsList = updatedList;
+    saveAdminEmailsCache(adminEmailsList);
+    renderAdminManager();
+    showToast(`ลบสิทธิ์ผู้ดูแลระบบของ ${targetEmail} แล้ว`);
+  } catch (err) {
+    removeBtn.disabled = false;
+    removeBtn.textContent = "ลบสิทธิ์";
+    showToast(err?.message || "ไม่สามารถลบสิทธิ์ผู้ดูแลระบบได้");
+  }
+});
 
 // ============================================================================
 // DASHBOARD SUB-TABS & FIRESTORE PRODUCT/STOCK MANAGER

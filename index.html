@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223-2" />
+  <link rel="stylesheet" href="./style.css?v=20261223-3" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -441,13 +441,13 @@
     <section id="dashboard" class="section">
       <!-- Admin Auth Gate (Owner Role Guard Fallback) -->
       <div id="admin-gate-card" class="glass-card panel" style="max-width: 480px; margin: 36px auto; text-align: center;">
-        <span class="section-kicker">Restricted Area · Owner Email Only</span>
+        <span class="section-kicker">Restricted Area · Admin Only</span>
         <h2 style="font-size: 1.45rem; color: var(--ink-strong); margin: 6px 0;">สงวนสิทธิ์เฉพาะผู้ดูแลร้าน</h2>
         <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 18px;">
-          หน้า Live Measurement Dashboard สามารถเข้าถึงได้เฉพาะบัญชี Google เจ้าของร้านเท่านั้น
+          หน้า Live Measurement Dashboard สามารถเข้าถึงได้เฉพาะบัญชี Google เจ้าของร้านหรือผู้ดูแลระบบที่ได้รับสิทธิ์เท่านั้น
         </p>
         <button type="button" class="btn-primary" id="admin-gate-google-btn" style="width: 100%;">
-          เข้าสู่ระบบด้วยบัญชีเจ้าของร้าน
+          เข้าสู่ระบบด้วยบัญชีผู้ดูแลร้าน
         </button>
       </div>
 
@@ -509,6 +509,22 @@
               </div>
 
               <div id="admin-slips-container"></div>
+            </div>
+
+            <!-- Super Admin Management (propolovexyz@gmail.com only) -->
+            <div class="admin-management-card super-admin-only" id="admin-management-section" style="display: none;">
+              <div class="admin-management-head">
+                <div>
+                  <span class="section-kicker">Super Admin Only · Real-time Access Control</span>
+                  <h3 style="font-size: 1.1rem; color: var(--ink-strong); margin-top: 6px;">จัดการผู้ดูแลระบบ (Admin Management)</h3>
+                  <p style="font-size: 0.82rem; color: var(--muted);">เพิ่มหรือลบสิทธิ์อีเมล Gmail ที่สามารถเข้าถึงหน้า Admin Dashboard ได้แบบเรียลไทม์ผ่าน Firestore (settings/admins)</p>
+                </div>
+              </div>
+              <form id="add-admin-form" class="admin-add-form">
+                <input type="email" id="admin-email-input" placeholder="กรอกอีเมล Gmail เช่น staff@gmail.com" autocomplete="email" required />
+                <button type="submit" class="btn-primary" id="add-admin-btn">เพิ่มผู้ดูแลระบบ</button>
+              </form>
+              <div id="admin-emails-list" class="admin-emails-list"></div>
             </div>
           </div>
 
@@ -708,7 +724,7 @@ Bangkok 10330, Thailand
   <!-- Dedicated E-Receipt Print Mount -->
   <div id="receipt-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js?v=20261223-2" defer></script>
+  <script src="./app.js?v=20261223-3" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -767,9 +783,34 @@ Bangkok 10330, Thailand
     let customerOrdersUnsubscribe = null;
     let productsUnsubscribe = null;
     let siteMetricsUnsubscribe = null;
+    let adminSettingsUnsubscribe = null;
+    let adminEmailsList = [ADMIN_OWNER_EMAIL];
+    let adminSettingsResolved = false;
 
-    function isOwnerEmail(user) {
-      return (user?.email || "").trim().toLowerCase() === ADMIN_OWNER_EMAIL;
+    function normalizeEmail(email) {
+      return String(email || "").trim().toLowerCase();
+    }
+
+    function normalizeAdminEmailList(rawList) {
+      const set = new Set([ADMIN_OWNER_EMAIL]);
+      if (Array.isArray(rawList)) {
+        rawList.forEach((item) => {
+          const clean = normalizeEmail(item);
+          if (clean && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+            set.add(clean);
+          }
+        });
+      }
+      return Array.from(set);
+    }
+
+    function isSuperAdminEmail(user) {
+      return normalizeEmail(user?.email) === ADMIN_OWNER_EMAIL;
+    }
+
+    function isAdminEmail(user) {
+      const email = normalizeEmail(user?.email);
+      return Boolean(email && (email === ADMIN_OWNER_EMAIL || adminEmailsList.includes(email)));
     }
 
     function setAuthError(msg) {
@@ -867,7 +908,7 @@ Bangkok 10330, Thailand
         adminOrdersHealth = state;
       } else if (
         state === "connected" &&
-        isOwnerEmail(auth.currentUser) &&
+        isAdminEmail(auth.currentUser) &&
         adminOrdersHealth !== "connected"
       ) {
         return;
@@ -942,8 +983,8 @@ Bangkok 10330, Thailand
     }
 
     async function updateOrderInFirestore(docIdOrOrderId, updates, meta = {}) {
-      if (!isOwnerEmail(auth.currentUser)) {
-        throw new Error("Admin permission required (propolovexyz@gmail.com)");
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("Admin permission required");
       }
       const primaryId = String(docIdOrOrderId || meta?.orderId || "").trim();
       const lookupOrderId = String(meta?.orderId || docIdOrOrderId || "").trim();
@@ -996,8 +1037,8 @@ Bangkok 10330, Thailand
     }
 
     async function deleteOrderInFirestore(docIdOrOrderId, meta = {}) {
-      if (!isOwnerEmail(auth.currentUser)) {
-        throw new Error("Admin permission required (propolovexyz@gmail.com)");
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("Admin permission required");
       }
       const primaryId = String(docIdOrOrderId || meta?.orderId || "").trim();
       const lookupOrderId = String(meta?.orderId || docIdOrOrderId || "").trim();
@@ -1108,10 +1149,10 @@ Bangkok 10330, Thailand
     }
 
     function scheduleAdminOrdersReconnect(delayMs = 5000) {
-      if (adminReconnectTimer || !isOwnerEmail(auth.currentUser)) return;
+      if (adminReconnectTimer || !isAdminEmail(auth.currentUser)) return;
       adminReconnectTimer = setTimeout(() => {
         adminReconnectTimer = null;
-        if (isOwnerEmail(auth.currentUser)) {
+        if (isAdminEmail(auth.currentUser)) {
           subscribeAdminOrders({ force: true });
           fetchAdminOrdersOnce("reconnect");
         }
@@ -1119,7 +1160,7 @@ Bangkok 10330, Thailand
     }
 
     async function fetchAdminOrdersOnce(reason = "manual") {
-      if (!isOwnerEmail(auth.currentUser)) return null;
+      if (!isAdminEmail(auth.currentUser)) return null;
       try {
         const snaps = await getDocs(collection(db, "orders"));
         const list = [];
@@ -1148,7 +1189,7 @@ Bangkok 10330, Thailand
 
     function subscribeAdminOrders(opts = {}) {
       const user = auth.currentUser;
-      if (!isOwnerEmail(user)) {
+      if (!isAdminEmail(user)) {
         return;
       }
       // Keep single active listener intact if already subscribed for the same admin UID
@@ -1231,7 +1272,7 @@ Bangkok 10330, Thailand
           if (snap.exists()) return snap.data();
         }
         if (auth.currentUser) {
-          const qRef = isOwnerEmail(auth.currentUser)
+          const qRef = isAdminEmail(auth.currentUser)
             ? query(collection(db, "orders"), orderBy("timestamp", "desc"), limit(100))
             : query(collection(db, "orders"), where("uid", "==", auth.currentUser.uid), limit(50));
           const snaps = await getDocs(qRef);
@@ -1275,7 +1316,7 @@ Bangkok 10330, Thailand
     }
 
     async function saveProductToFirestore(productData) {
-      if (!isOwnerEmail(auth.currentUser)) {
+      if (!isAdminEmail(auth.currentUser)) {
         throw new Error("Admin permission required");
       }
       const docId = String(productData.id);
@@ -1289,7 +1330,7 @@ Bangkok 10330, Thailand
     }
 
     async function seedProductsToFirestore(productList) {
-      if (!isOwnerEmail(auth.currentUser)) {
+      if (!isAdminEmail(auth.currentUser)) {
         throw new Error("Admin permission required");
       }
       for (const p of productList) {
@@ -1327,6 +1368,103 @@ Bangkok 10330, Thailand
       }
     }
 
+    function subscribeAdminSettings() {
+      if (adminSettingsUnsubscribe) return;
+      const adminsRef = doc(db, "settings", "admins");
+      adminSettingsUnsubscribe = onSnapshot(
+        adminsRef,
+        async (snap) => {
+          const wasAdmin = isAdminEmail(auth.currentUser);
+          if (snap.exists()) {
+            const data = snap.data() || {};
+            adminEmailsList = normalizeAdminEmailList(data.adminEmails);
+          } else {
+            adminEmailsList = [ADMIN_OWNER_EMAIL];
+            if (isSuperAdminEmail(auth.currentUser)) {
+              try {
+                await setDoc(
+                  adminsRef,
+                  {
+                    superAdmin: ADMIN_OWNER_EMAIL,
+                    adminEmails: [ADMIN_OWNER_EMAIL],
+                    updatedAt: serverTimestamp(),
+                    updatedBy: ADMIN_OWNER_EMAIL
+                  },
+                  { merge: true }
+                );
+              } catch (seedErr) {
+                console.warn("settings/admins seed notice:", seedErr?.code || seedErr?.message);
+              }
+            }
+          }
+          adminSettingsResolved = true;
+          const isNowAdmin = isAdminEmail(auth.currentUser);
+          if (isNowAdmin && !wasAdmin) {
+            subscribeAdminOrders();
+            fetchAdminOrdersOnce("admin-list-grant");
+          } else if (!isNowAdmin && wasAdmin) {
+            unsubscribeAdminOrders();
+          }
+          if (typeof window.handleFirebaseAdminsUpdate === "function") {
+            window.handleFirebaseAdminsUpdate([...adminEmailsList], { resolved: true });
+          }
+        },
+        (err) => {
+          adminSettingsResolved = true;
+          console.error("settings/admins listener:", err?.code || "unknown", err?.message || err);
+        }
+      );
+    }
+
+    async function addAdminEmailToFirestore(rawEmail) {
+      if (!isSuperAdminEmail(auth.currentUser)) {
+        throw new Error("สงวนสิทธิ์เฉพาะ Super Admin (propolovexyz@gmail.com) เท่านั้น");
+      }
+      const clean = normalizeEmail(rawEmail);
+      if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+        throw new Error("กรุณากรอกอีเมลให้ถูกต้อง");
+      }
+      if (adminEmailsList.includes(clean)) {
+        throw new Error(`อีเมล ${clean} มีสิทธิ์ผู้ดูแลระบบอยู่แล้ว`);
+      }
+      const nextList = normalizeAdminEmailList([...adminEmailsList, clean]);
+      await setDoc(
+        doc(db, "settings", "admins"),
+        {
+          superAdmin: ADMIN_OWNER_EMAIL,
+          adminEmails: nextList,
+          updatedAt: serverTimestamp(),
+          updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+        },
+        { merge: true }
+      );
+      adminEmailsList = nextList;
+      return nextList;
+    }
+
+    async function removeAdminEmailFromFirestore(rawEmail) {
+      if (!isSuperAdminEmail(auth.currentUser)) {
+        throw new Error("สงวนสิทธิ์เฉพาะ Super Admin (propolovexyz@gmail.com) เท่านั้น");
+      }
+      const clean = normalizeEmail(rawEmail);
+      if (!clean || clean === ADMIN_OWNER_EMAIL) {
+        throw new Error("ไม่สามารถลบสิทธิ์ Super Admin หลักได้");
+      }
+      const nextList = normalizeAdminEmailList(adminEmailsList.filter((e) => e !== clean));
+      await setDoc(
+        doc(db, "settings", "admins"),
+        {
+          superAdmin: ADMIN_OWNER_EMAIL,
+          adminEmails: nextList,
+          updatedAt: serverTimestamp(),
+          updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+        },
+        { merge: true }
+      );
+      adminEmailsList = nextList;
+      return nextList;
+    }
+
     window.fridayFirebaseAuth = {
       signInWithGoogle,
       signOutUser
@@ -1345,12 +1483,15 @@ Bangkok 10330, Thailand
       refreshAdminOrders: fetchAdminOrdersOnce,
       subscribeCustomerOrders,
       unsubscribeCustomerOrders,
-      findOrder: findOrderInFirestore
+      findOrder: findOrderInFirestore,
+      addAdminEmail: addAdminEmailToFirestore,
+      removeAdminEmail: removeAdminEmailFromFirestore,
+      getAdminEmails: () => [...adminEmailsList]
     };
 
     // Recover & re-sync Firestore when returning to tab or restoring internet connectivity
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && isOwnerEmail(auth.currentUser)) {
+      if (document.visibilityState === "visible" && isAdminEmail(auth.currentUser)) {
         if (!adminOrdersUnsubscribe) {
           subscribeAdminOrders({ force: true });
         }
@@ -1359,7 +1500,7 @@ Bangkok 10330, Thailand
     });
 
     window.addEventListener("online", () => {
-      if (isOwnerEmail(auth.currentUser)) {
+      if (isAdminEmail(auth.currentUser)) {
         updateCloudState("connected");
         if (!adminOrdersUnsubscribe) {
           subscribeAdminOrders({ force: true });
@@ -1372,7 +1513,7 @@ Bangkok 10330, Thailand
     if (!adminSyncIntervalId) {
       adminSyncIntervalId = setInterval(() => {
         if (document.visibilityState !== "visible") return;
-        if (!isOwnerEmail(auth.currentUser)) return;
+        if (!isAdminEmail(auth.currentUser)) return;
         if (typeof window.isAdminEditingDashboard === "function" && window.isAdminEditingDashboard()) {
           return;
         }
@@ -1386,9 +1527,10 @@ Bangkok 10330, Thailand
       }, 150000);
     }
 
-    // Start live visitor & catalog sync immediately on module load
+    // Start live visitor, catalog & admin settings sync immediately on module load
     subscribeSiteMetrics();
     subscribeProducts();
+    subscribeAdminSettings();
     if (typeof window.onFridayFirebaseReady === "function") {
       window.onFridayFirebaseReady();
     }
@@ -1413,7 +1555,7 @@ Bangkok 10330, Thailand
       } else {
         unsubscribeCustomerOrders();
       }
-      if (isOwnerEmail(user)) {
+      if (isAdminEmail(user)) {
         subscribeAdminOrders();
         fetchAdminOrdersOnce("auth-ready");
       } else {
