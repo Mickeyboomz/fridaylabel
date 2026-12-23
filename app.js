@@ -2761,12 +2761,59 @@ function renderAdminInventory() {
     .join("");
 }
 
+function compressProductImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxWidth = 800;
+        const maxHeight = 1000;
+        let w = img.width || 800;
+        let h = img.height || 800;
+        if (w > maxWidth) {
+          h = Math.round((h * maxWidth) / w);
+          w = maxWidth;
+        }
+        if (h > maxHeight) {
+          w = Math.round((w * maxHeight) / h);
+          h = maxHeight;
+        }
+        const encodeAt = (tw, th, q) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, tw);
+          canvas.height = Math.max(1, th);
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL("image/jpeg", q);
+        };
+        let dataUrl = encodeAt(w, h, 0.78);
+        if (dataUrl.length > 720000) {
+          const scale = Math.min(0.78, 640 / Math.max(1, w));
+          dataUrl = encodeAt(Math.round(w * scale), Math.round(h * scale), 0.65);
+        }
+        if (dataUrl.length > 720000) {
+          dataUrl = encodeAt(Math.round(w * 0.55), Math.round(h * 0.55), 0.55);
+        }
+        resolve({ dataUrl, width: w, height: h });
+      };
+      img.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้"));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("ไม่สามารถเปิดไฟล์รูปภาพได้"));
+    reader.readAsDataURL(file);
+  });
+}
+
 function openProductEditorModal(productId = null) {
   const existing = productId !== null ? products.find((p) => String(p.id) === String(productId)) : null;
   const nextId = existing
     ? existing.id
     : products.reduce((mx, p) => Math.max(mx, Number(p.id) || 0), 18) + 1;
   const sizesStr = existing ? existing.sizes.join(", ") : "2-3Y, 4-5Y, 6-7Y, 8-9Y, 10-11Y";
+  const initialImage = existing?.image || "./assets/prod-girl-dress.jpg";
 
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -2819,18 +2866,108 @@ function openProductEditorModal(productId = null) {
       </div>
       <div class="form-group">
         <label for="pe-image">ลิงก์รูปภาพ หรือ path ใน assets *</label>
-        <input type="text" id="pe-image" value="${escapeHtml(existing?.image || "./assets/prod-girl-dress.jpg")}" required />
+        <input type="text" id="pe-image" value="${escapeHtml(initialImage)}" placeholder="./assets/... หรือ https://... หรืออัปโหลดรูปด้านล่าง" required />
+        <div class="pe-upload-box">
+          <div class="pe-upload-controls">
+            <input type="file" id="pe-image-file" accept="image/*" class="pe-file-input-hidden" />
+            <label for="pe-image-file" class="pe-file-btn">อัปโหลดรูปภาพจากเครื่อง / มือถือ</label>
+            <button type="button" class="btn-outline-sm" id="pe-reset-img-btn" style="display:none;">ใช้ลิงก์เดิม</button>
+          </div>
+          <div id="pe-upload-status" class="pe-upload-status">รองรับ JPG / PNG / WebP · ย่อขนาดอัตโนมัติไม่เกิน 800px เพื่อไม่เกินลิมิต 1 MB ของ Firestore</div>
+          <div id="pe-preview-wrap" class="pe-preview-wrap">
+            <img id="pe-image-preview" class="pe-image-preview" src="${escapeHtml(initialImage)}" alt="ตัวอย่างรูปภาพสินค้า" decoding="async" />
+          </div>
+        </div>
       </div>
       <div class="form-group">
         <label for="pe-desc">คำอธิบายสินค้า</label>
         <textarea id="pe-desc" rows="2">${escapeHtml(existing?.desc || "ปักโลโก้ Friday Label ประจำแบรนด์ ผ้านุ่มละมุนใส่สบาย")}</textarea>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap;">
         <button type="button" class="btn-outline-sm" id="pe-cancel-btn">ยกเลิก</button>
-        <button type="submit" class="btn-primary">บันทึกขึ้น Firestore</button>
+        <button type="submit" class="btn-primary" id="pe-submit-btn">บันทึกขึ้น Firestore</button>
       </div>
     </form>
   `);
+
+  const peImageInput = document.getElementById("pe-image");
+  const peFileInput = document.getElementById("pe-image-file");
+  const peResetBtn = document.getElementById("pe-reset-img-btn");
+  const peStatusEl = document.getElementById("pe-upload-status");
+  const pePreviewWrap = document.getElementById("pe-preview-wrap");
+  const pePreviewImg = document.getElementById("pe-image-preview");
+  const peSubmitBtn = document.getElementById("pe-submit-btn");
+
+  const updatePreviewImage = (srcVal) => {
+    if (!pePreviewImg || !pePreviewWrap) return;
+    const trimmed = String(srcVal || "").trim();
+    if (!trimmed) {
+      pePreviewWrap.style.display = "none";
+      pePreviewImg.removeAttribute("src");
+      return;
+    }
+    pePreviewWrap.style.display = "flex";
+    pePreviewImg.src = trimmed;
+  };
+
+  pePreviewImg?.addEventListener("error", () => {
+    if (peStatusEl) {
+      peStatusEl.textContent = "ไม่สามารถโหลดภาพตัวอย่างจากลิงก์นี้ได้ กรุณาตรวจสอบ path หรืออัปโหลดไฟล์ใหม่";
+      peStatusEl.classList.add("is-error");
+    }
+  });
+  pePreviewImg?.addEventListener("load", () => {
+    if (peStatusEl) peStatusEl.classList.remove("is-error");
+  });
+
+  peImageInput?.addEventListener("input", (ev) => {
+    updatePreviewImage(ev.target.value);
+    if (peResetBtn) {
+      peResetBtn.style.display = ev.target.value.trim() !== initialImage ? "inline-flex" : "none";
+    }
+  });
+
+  peResetBtn?.addEventListener("click", () => {
+    if (peImageInput) peImageInput.value = initialImage;
+    if (peFileInput) peFileInput.value = "";
+    updatePreviewImage(initialImage);
+    peResetBtn.style.display = "none";
+    if (peStatusEl) {
+      peStatusEl.classList.remove("is-error");
+      peStatusEl.textContent = "คืนค่าลิงก์รูปภาพเดิมเรียบร้อยแล้ว";
+    }
+  });
+
+  peFileInput?.addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    if (peSubmitBtn) peSubmitBtn.disabled = true;
+    if (peStatusEl) {
+      peStatusEl.classList.remove("is-error");
+      peStatusEl.textContent = "กำลังย่อขนาดและบีบอัดรูปภาพ...";
+    }
+    try {
+      const { dataUrl, width, height } = await compressProductImage(file);
+      if (dataUrl.length > 900000) {
+        throw new Error("ขนาดไฟล์รูปหลังบีบอัดยังใหญ่เกินลิมิต Firestore กรุณาเลือกรูปอื่น");
+      }
+      if (peImageInput) peImageInput.value = dataUrl;
+      updatePreviewImage(dataUrl);
+      if (peResetBtn) peResetBtn.style.display = "inline-flex";
+      const approxKb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+      if (peStatusEl) {
+        peStatusEl.textContent = `พร้อมบันทึก: ${width}×${height}px · ขนาดประมาณ ${approxKb} KB (Base64 JPG)`;
+      }
+    } catch (err) {
+      if (peStatusEl) {
+        peStatusEl.textContent = err?.message || "เกิดข้อผิดพลาดในการบีบอัดรูปภาพ";
+        peStatusEl.classList.add("is-error");
+      }
+      showToast(err?.message || "ไม่สามารถประมวลผลรูปภาพได้");
+    } finally {
+      if (peSubmitBtn) peSubmitBtn.disabled = false;
+    }
+  });
 
   document.getElementById("pe-close-btn")?.addEventListener("click", closeModal);
   document.getElementById("pe-cancel-btn")?.addEventListener("click", closeModal);
