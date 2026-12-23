@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223-4" />
+  <link rel="stylesheet" href="./style.css?v=20261223-5" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -472,6 +472,7 @@
           <div class="dash-subtabs" role="tablist" aria-label="เมนูย่อยแดชบอร์ด">
             <button type="button" class="dash-tab-btn active" data-dash-tab="overview">ภาพรวม &amp; คลังสลิป</button>
             <button type="button" class="dash-tab-btn" data-dash-tab="inventory">จัดการสินค้า &amp; สต็อก <span class="inv-low-badge" id="dash-low-badge" style="display:none;">0</span></button>
+            <button type="button" class="dash-tab-btn" data-dash-tab="pos">POS หน้าร้าน</button>
           </div>
 
           <!-- Dash Tab 1: Overview & Slip Explorer -->
@@ -554,6 +555,100 @@
             </div>
 
             <div id="admin-inventory-list" class="inv-admin-list"></div>
+          </div>
+
+          <!-- Dash Tab 3: In-Store POS Workstation & 13-Digit Barcode Scanner -->
+          <div id="dash-panel-pos" class="dash-tab-panel" style="display: none;">
+            <div class="inv-toolbar">
+              <div>
+                <h3 style="font-size: 1.1rem; color: var(--ink-strong);">POS หน้าร้าน · สแกนบาร์โค้ด 13 หลัก &amp; ตัดสต็อกเรียลไทม์</h3>
+                <p style="font-size: 0.82rem; color: var(--muted);">แยกยอดขายหน้าร้าน (channel: &quot;pos&quot;) ออกจากยอดขายออนไลน์และส่วนลดสมาชิก 100%</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-outline-sm" id="pos-open-barcodes-btn" data-dash-jump="inventory">พิมพ์ / ดูป้ายบาร์โค้ด 13 หลัก</button>
+              </div>
+            </div>
+
+            <!-- POS-only Revenue Summary -->
+            <div class="kpi-grid pos-kpi-grid" id="pos-kpi-summary"></div>
+
+            <!-- POS 2-Column Workstation -->
+            <div class="pos-workstation">
+              <!-- Left: Camera + USB Scanner + Quick Catalog Picker -->
+              <div class="pos-panel">
+                <div class="pos-panel-head">
+                  <strong>1. สแกนบาร์โค้ด หรือเลือกสินค้าหน้าร้าน</strong>
+                  <button type="button" class="btn-sm" id="pos-camera-toggle-btn">เปิดกล้องสแกน</button>
+                </div>
+
+                <div id="pos-qr-reader-wrap" class="pos-camera-box" style="display: none;">
+                  <div id="pos-qr-reader"></div>
+                  <div class="pos-camera-hint">หันกล้องไปที่บาร์โค้ด 13 หลัก (มี Cooldown 1.8 วินาทีกันสแกนซ้ำ)</div>
+                </div>
+
+                <div id="pos-scan-status" class="pos-scan-status">พร้อมรับรหัสบาร์โค้ด 13 หลัก (สแกน USB หรือพิมพ์เลขแล้วกด Enter)</div>
+
+                <form id="pos-barcode-form" class="pos-barcode-row">
+                  <input
+                    type="text"
+                    id="pos-barcode-input"
+                    inputmode="numeric"
+                    maxlength="20"
+                    placeholder="สแกนบาร์โค้ด 13 หลัก (เช่น 2000001...) แล้วกด Enter"
+                    autocomplete="off"
+                    aria-label="รหัสบาร์โค้ด 13 หลัก" />
+                  <button type="submit" class="btn-primary" id="pos-barcode-submit-btn">เพิ่มรายการ</button>
+                </form>
+
+                <div class="pos-picker-head">
+                  <label for="pos-quick-search">ค้นหาสินค้าหน้าร้านเพื่อกดเพิ่มด่วน / ดูบาร์โค้ด</label>
+                  <input type="search" id="pos-quick-search" class="search-input" style="width: 100%; margin-top: 4px;" placeholder="พิมพ์ชื่อรุ่น หรือไซส์..." />
+                </div>
+                <div id="pos-product-picker" class="pos-quick-grid"></div>
+              </div>
+
+              <!-- Right: Current POS Bill Cart & Checkout -->
+              <div class="pos-panel pos-cart-panel">
+                <div class="pos-panel-head">
+                  <strong>2. บิลหน้าร้านปัจจุบัน (<span id="pos-cart-count">0</span> ชิ้น)</strong>
+                  <button type="button" class="btn-outline-sm" id="pos-clear-cart-btn" style="padding: 4px 10px; font-size: 0.74rem;">ล้างบิล</button>
+                </div>
+
+                <div id="pos-cart-items" class="pos-cart-list"></div>
+
+                <div class="pos-checkout-box">
+                  <div class="pos-total-row">
+                    <span>ยอดรวมสุทธิ (POS)</span>
+                    <strong id="pos-cart-total">฿0</strong>
+                  </div>
+
+                  <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="pos-payment-method">วิธีชำระเงินหน้าร้าน</label>
+                    <select id="pos-payment-method">
+                      <option value="เงินสด">เงินสด (Cash)</option>
+                      <option value="โอน">โอนเงิน (Bank Transfer)</option>
+                      <option value="QR">QR พร้อมเพย์ (PromptPay)</option>
+                    </select>
+                  </div>
+
+                  <button type="button" class="btn-primary" id="pos-checkout-btn" style="width: 100%; padding: 12px 16px;" disabled>
+                    ยืนยันการขาย
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- POS Bill History -->
+            <div class="pos-history-section" id="pos-history-section">
+              <div class="pos-history-head">
+                <div>
+                  <h3 style="font-size: 1.08rem; color: var(--ink-strong);">ประวัติบิลหน้าร้าน (POS Receipts)</h3>
+                  <p style="font-size: 0.82rem; color: var(--muted);">แสดงเฉพาะรายการขายหน้าร้าน สามารถเปิดดูใบเสร็จหรือกดยกเลิกบิลเพื่อคืนสต็อกเข้าคลังได้ทันที</p>
+                </div>
+                <input type="search" id="pos-history-search" class="search-input" style="max-width: 260px;" placeholder="ค้นหาเลขบิล POS- หรือสินค้า..." />
+              </div>
+              <div id="pos-history-container"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -724,7 +819,11 @@ Bangkok 10330, Thailand
   <!-- Dedicated E-Receipt Print Mount -->
   <div id="receipt-print-root" aria-hidden="true"></div>
 
-  <script src="./app.js?v=20261223-4" defer></script>
+  <!-- Dedicated Barcode Label Print Mount -->
+  <div id="barcode-print-root" aria-hidden="true"></div>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="./app.js?v=20261223-5" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -753,6 +852,7 @@ Bangkok 10330, Thailand
       where,
       limit,
       increment,
+      runTransaction,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -1069,6 +1169,198 @@ Bangkok 10330, Thailand
       }
     }
 
+    async function createPosOrderTransaction(posPayload) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบที่ล็อกอินเท่านั้นจึงจะบันทึกบิล POS ได้");
+      }
+      const receiptNo = String(posPayload?.receiptNo || "").trim();
+      const rawItems = Array.isArray(posPayload?.items) ? posPayload.items : [];
+      const fallbackMap = posPayload?.fallbackProducts || {};
+      if (!receiptNo || rawItems.length === 0) {
+        throw new Error("ข้อมูลบิล POS หรือรายการสินค้าไม่ครบถ้วน");
+      }
+
+      const uniquePids = Array.from(new Set(rawItems.map((it) => String(it.productId))));
+      const adminEmail = normalizeEmail(auth.currentUser?.email);
+      const nowIso = posPayload?.timestamp || new Date().toISOString();
+      const nowDate = new Date(nowIso);
+
+      await runTransaction(db, async (transaction) => {
+        // 1. ALL READS FIRST (Firestore requirement)
+        const orderRef = doc(db, "orders", receiptNo);
+        const orderSnap = await transaction.get(orderRef);
+        if (orderSnap.exists()) {
+          throw new Error(`เลขที่บิล ${receiptNo} มีอยู่ในระบบแล้ว กรุณาลองใหม่อีกครั้ง`);
+        }
+
+        const prodSnapshots = {};
+        for (const pid of uniquePids) {
+          const pRef = doc(db, "products", pid);
+          prodSnapshots[pid] = { ref: pRef, snap: await transaction.get(pRef) };
+        }
+
+        // 2. VALIDATE STOCK & PREPARE PRODUCT WRITES
+        const qtyByPidAndSize = {};
+        rawItems.forEach((it) => {
+          const pid = String(it.productId);
+          const sz = String(it.size || "");
+          if (!qtyByPidAndSize[pid]) qtyByPidAndSize[pid] = {};
+          qtyByPidAndSize[pid][sz] = (qtyByPidAndSize[pid][sz] || 0) + Number(it.qty || 0);
+        });
+
+        const productWrites = [];
+        for (const pid of uniquePids) {
+          const entry = prodSnapshots[pid];
+          const existsInDb = entry.snap.exists();
+          const baseData = existsInDb ? entry.snap.data() : fallbackMap[pid];
+          if (!baseData || deletedDefaultProductIds.includes(pid)) {
+            throw new Error(`ไม่พบสินค้า #${pid} ในระบบ`);
+          }
+          const nextStock = { ...(baseData.sizeStock || {}) };
+          const requestedMap = qtyByPidAndSize[pid] || {};
+
+          for (const [sz, reqQty] of Object.entries(requestedMap)) {
+            const currentAvail = nextStock[sz] !== undefined && nextStock[sz] !== null ? Math.max(0, Number(nextStock[sz])) : 10;
+            if (currentAvail < reqQty) {
+              throw new Error(`สต็อก "${baseData.name}" (ไซซ์ ${sz}) คงเหลือ ${currentAvail} ชิ้น ไม่เพียงพอ (ต้องการ ${reqQty} ชิ้น)`);
+            }
+            nextStock[sz] = currentAvail - reqQty;
+          }
+
+          productWrites.push({
+            ref: entry.ref,
+            existsInDb,
+            data: existsInDb
+              ? { sizeStock: nextStock, updatedAt: serverTimestamp() }
+              : { ...baseData, sizeStock: nextStock, updatedAt: serverTimestamp() }
+          });
+        }
+
+        // 3. ALL WRITES AFTER READS
+        for (const pw of productWrites) {
+          if (pw.existsInDb) {
+            transaction.update(pw.ref, pw.data);
+          } else {
+            transaction.set(pw.ref, pw.data, { merge: true });
+          }
+        }
+
+        const cleanItems = rawItems.map((it) => ({
+          productId: it.productId,
+          name: String(it.name || ""),
+          size: String(it.size || ""),
+          unitPrice: Number(it.unitPrice || 0),
+          qty: Number(it.qty || 1)
+        }));
+
+        transaction.set(orderRef, {
+          orderId: receiptNo,
+          receiptNo,
+          channel: "pos",
+          status: "paid",
+          items: cleanItems,
+          totalAmount: Number(posPayload.totalAmount || 0),
+          paymentMethod: String(posPayload.paymentMethod || "เงินสด"),
+          createdAt: serverTimestamp(),
+          createdBy: adminEmail,
+          timestamp: nowIso,
+          year: nowDate.getFullYear(),
+          month: nowDate.getMonth() + 1,
+          day: nowDate.getDate(),
+          dateKey: `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}-${String(nowDate.getDate()).padStart(2, "0")}`
+        });
+      });
+
+      updateCloudState("connected", "", "orders");
+      return { receiptNo };
+    }
+
+    async function cancelPosOrderTransaction(receiptNo) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบที่ล็อกอินเท่านั้นจึงจะยกเลิกบิลได้");
+      }
+      const targetId = String(receiptNo || "").trim();
+      if (!targetId) {
+        throw new Error("ไม่พบเลขที่บิล POS ที่ต้องการยกเลิก");
+      }
+      const adminEmail = normalizeEmail(auth.currentUser?.email);
+
+      await runTransaction(db, async (transaction) => {
+        // 1. ALL READS FIRST
+        const orderRef = doc(db, "orders", targetId);
+        const orderSnap = await transaction.get(orderRef);
+        if (!orderSnap.exists()) {
+          throw new Error(`ไม่พบบิล ${targetId} ใน Firestore`);
+        }
+        const orderData = orderSnap.data() || {};
+        if (orderData.channel !== "pos") {
+          throw new Error("คำสั่งซื้อนี้ไม่ใช่บิล POS หน้าร้าน");
+        }
+        if (orderData.status === "cancelled") {
+          throw new Error(`บิล ${targetId} ถูกยกเลิกไปแล้ว`);
+        }
+
+        const items = Array.isArray(orderData.items) ? orderData.items : [];
+        const uniquePids = Array.from(
+          new Set(items.map((it) => String(it?.productId ?? "")).filter(Boolean))
+        );
+        const prodSnaps = {};
+        for (const pid of uniquePids) {
+          const pRef = doc(db, "products", pid);
+          prodSnaps[pid] = { ref: pRef, snap: await transaction.get(pRef) };
+        }
+
+        // 2. COMPUTE STOCK RESTORATION (Skip safely if product was deleted)
+        const qtyByPidAndSize = {};
+        items.forEach((it) => {
+          const pid = String(it?.productId ?? "");
+          const sz = String(it?.size || "");
+          if (!pid || !sz) return;
+          if (!qtyByPidAndSize[pid]) qtyByPidAndSize[pid] = {};
+          qtyByPidAndSize[pid][sz] = (qtyByPidAndSize[pid][sz] || 0) + Math.max(0, Number(it.qty || 0));
+        });
+
+        const productUpdates = [];
+        for (const pid of uniquePids) {
+          const entry = prodSnaps[pid];
+          if (!entry?.snap?.exists()) {
+            // Product deleted from `products` -> skip restoring its stock cleanly without throwing error
+            continue;
+          }
+          const prodData = entry.snap.data() || {};
+          const nextStock = { ...(prodData.sizeStock || {}) };
+          const restoreMap = qtyByPidAndSize[pid] || {};
+          for (const [sz, addQty] of Object.entries(restoreMap)) {
+            const cur = nextStock[sz] !== undefined && nextStock[sz] !== null ? Math.max(0, Number(nextStock[sz])) : 0;
+            nextStock[sz] = cur + addQty;
+          }
+          productUpdates.push({
+            ref: entry.ref,
+            sizeStock: nextStock
+          });
+        }
+
+        // 3. ALL WRITES AFTER READS
+        for (const pu of productUpdates) {
+          transaction.update(pu.ref, {
+            sizeStock: pu.sizeStock,
+            updatedAt: serverTimestamp()
+          });
+        }
+
+        transaction.update(orderRef, {
+          status: "cancelled",
+          cancelledAt: serverTimestamp(),
+          cancelledAtIso: new Date().toISOString(),
+          cancelledBy: adminEmail,
+          updatedAt: serverTimestamp()
+        });
+      });
+
+      updateCloudState("connected", "", "orders");
+      return { cancelledReceiptNo: targetId };
+    }
+
     let customerUidOrdersUnsubscribe = null;
     let customerEmailOrdersUnsubscribe = null;
     let customerOrdersByUidMap = new Map();
@@ -1283,6 +1575,7 @@ Bangkok 10330, Thailand
           let matched = null;
           snaps.forEach((docSnap) => {
             const o = docSnap.data();
+            if (!isAdminEmail(auth.currentUser) && o.channel === "pos") return;
             if (
               (o.orderId && o.orderId.toLowerCase().includes(lower)) ||
               (o.contact && o.contact.toLowerCase().includes(lower))
@@ -1408,6 +1701,198 @@ Bangkok 10330, Thailand
         console.error(err?.code || "unknown", err?.message || err);
         throw err;
       }
+    }
+
+    async function createPosOrderTransaction(posPayload) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบที่ล็อกอินเท่านั้นจึงจะบันทึกบิล POS ได้");
+      }
+      const receiptNo = String(posPayload?.receiptNo || "").trim();
+      const rawItems = Array.isArray(posPayload?.items) ? posPayload.items : [];
+      const fallbackMap = posPayload?.fallbackProducts || {};
+      if (!receiptNo || rawItems.length === 0) {
+        throw new Error("ข้อมูลบิล POS หรือรายการสินค้าไม่ครบถ้วน");
+      }
+
+      const uniquePids = Array.from(new Set(rawItems.map((it) => String(it.productId))));
+      const adminEmail = normalizeEmail(auth.currentUser?.email);
+      const nowIso = posPayload?.timestamp || new Date().toISOString();
+      const nowDate = new Date(nowIso);
+
+      await runTransaction(db, async (transaction) => {
+        // 1. ALL READS FIRST (Firestore requirement)
+        const orderRef = doc(db, "orders", receiptNo);
+        const orderSnap = await transaction.get(orderRef);
+        if (orderSnap.exists()) {
+          throw new Error(`เลขที่บิล ${receiptNo} มีอยู่ในระบบแล้ว กรุณาลองใหม่อีกครั้ง`);
+        }
+
+        const prodSnapshots = {};
+        for (const pid of uniquePids) {
+          const pRef = doc(db, "products", pid);
+          prodSnapshots[pid] = { ref: pRef, snap: await transaction.get(pRef) };
+        }
+
+        // 2. VALIDATE STOCK & PREPARE PRODUCT WRITES
+        const qtyByPidAndSize = {};
+        rawItems.forEach((it) => {
+          const pid = String(it.productId);
+          const sz = String(it.size || "");
+          if (!qtyByPidAndSize[pid]) qtyByPidAndSize[pid] = {};
+          qtyByPidAndSize[pid][sz] = (qtyByPidAndSize[pid][sz] || 0) + Number(it.qty || 0);
+        });
+
+        const productWrites = [];
+        for (const pid of uniquePids) {
+          const entry = prodSnapshots[pid];
+          const existsInDb = entry.snap.exists();
+          const baseData = existsInDb ? entry.snap.data() : fallbackMap[pid];
+          if (!baseData || deletedDefaultProductIds.includes(pid)) {
+            throw new Error(`ไม่พบสินค้า #${pid} ในระบบ`);
+          }
+          const nextStock = { ...(baseData.sizeStock || {}) };
+          const requestedMap = qtyByPidAndSize[pid] || {};
+
+          for (const [sz, reqQty] of Object.entries(requestedMap)) {
+            const currentAvail = nextStock[sz] !== undefined && nextStock[sz] !== null ? Math.max(0, Number(nextStock[sz])) : 10;
+            if (currentAvail < reqQty) {
+              throw new Error(`สต็อก "${baseData.name}" (ไซซ์ ${sz}) คงเหลือ ${currentAvail} ชิ้น ไม่เพียงพอ (ต้องการ ${reqQty} ชิ้น)`);
+            }
+            nextStock[sz] = currentAvail - reqQty;
+          }
+
+          productWrites.push({
+            ref: entry.ref,
+            existsInDb,
+            data: existsInDb
+              ? { sizeStock: nextStock, updatedAt: serverTimestamp() }
+              : { ...baseData, sizeStock: nextStock, updatedAt: serverTimestamp() }
+          });
+        }
+
+        // 3. ALL WRITES AFTER READS
+        for (const pw of productWrites) {
+          if (pw.existsInDb) {
+            transaction.update(pw.ref, pw.data);
+          } else {
+            transaction.set(pw.ref, pw.data, { merge: true });
+          }
+        }
+
+        const cleanItems = rawItems.map((it) => ({
+          productId: it.productId,
+          name: String(it.name || ""),
+          size: String(it.size || ""),
+          unitPrice: Number(it.unitPrice || 0),
+          qty: Number(it.qty || 1)
+        }));
+
+        transaction.set(orderRef, {
+          orderId: receiptNo,
+          receiptNo,
+          channel: "pos",
+          status: "paid",
+          items: cleanItems,
+          totalAmount: Number(posPayload.totalAmount || 0),
+          paymentMethod: String(posPayload.paymentMethod || "เงินสด"),
+          createdAt: serverTimestamp(),
+          createdBy: adminEmail,
+          timestamp: nowIso,
+          year: nowDate.getFullYear(),
+          month: nowDate.getMonth() + 1,
+          day: nowDate.getDate(),
+          dateKey: `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}-${String(nowDate.getDate()).padStart(2, "0")}`
+        });
+      });
+
+      updateCloudState("connected", "", "orders");
+      return { receiptNo };
+    }
+
+    async function cancelPosOrderTransaction(receiptNo) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบที่ล็อกอินเท่านั้นจึงจะยกเลิกบิลได้");
+      }
+      const targetId = String(receiptNo || "").trim();
+      if (!targetId) {
+        throw new Error("ไม่พบเลขที่บิล POS ที่ต้องการยกเลิก");
+      }
+      const adminEmail = normalizeEmail(auth.currentUser?.email);
+
+      await runTransaction(db, async (transaction) => {
+        // 1. ALL READS FIRST
+        const orderRef = doc(db, "orders", targetId);
+        const orderSnap = await transaction.get(orderRef);
+        if (!orderSnap.exists()) {
+          throw new Error(`ไม่พบบิล ${targetId} ใน Firestore`);
+        }
+        const orderData = orderSnap.data() || {};
+        if (orderData.channel !== "pos") {
+          throw new Error("คำสั่งซื้อนี้ไม่ใช่บิล POS หน้าร้าน");
+        }
+        if (orderData.status === "cancelled") {
+          throw new Error(`บิล ${targetId} ถูกยกเลิกไปแล้ว`);
+        }
+
+        const items = Array.isArray(orderData.items) ? orderData.items : [];
+        const uniquePids = Array.from(
+          new Set(items.map((it) => String(it?.productId ?? "")).filter(Boolean))
+        );
+        const prodSnaps = {};
+        for (const pid of uniquePids) {
+          const pRef = doc(db, "products", pid);
+          prodSnaps[pid] = { ref: pRef, snap: await transaction.get(pRef) };
+        }
+
+        // 2. COMPUTE STOCK RESTORATION (Skip safely if product was deleted)
+        const qtyByPidAndSize = {};
+        items.forEach((it) => {
+          const pid = String(it?.productId ?? "");
+          const sz = String(it?.size || "");
+          if (!pid || !sz) return;
+          if (!qtyByPidAndSize[pid]) qtyByPidAndSize[pid] = {};
+          qtyByPidAndSize[pid][sz] = (qtyByPidAndSize[pid][sz] || 0) + Math.max(0, Number(it.qty || 0));
+        });
+
+        const productUpdates = [];
+        for (const pid of uniquePids) {
+          const entry = prodSnaps[pid];
+          if (!entry?.snap?.exists()) {
+            // Product deleted from `products` -> skip restoring its stock cleanly without throwing error
+            continue;
+          }
+          const prodData = entry.snap.data() || {};
+          const nextStock = { ...(prodData.sizeStock || {}) };
+          const restoreMap = qtyByPidAndSize[pid] || {};
+          for (const [sz, addQty] of Object.entries(restoreMap)) {
+            const cur = nextStock[sz] !== undefined && nextStock[sz] !== null ? Math.max(0, Number(nextStock[sz])) : 0;
+            nextStock[sz] = cur + addQty;
+          }
+          productUpdates.push({
+            ref: entry.ref,
+            sizeStock: nextStock
+          });
+        }
+
+        // 3. ALL WRITES AFTER READS
+        for (const pu of productUpdates) {
+          transaction.update(pu.ref, {
+            sizeStock: pu.sizeStock,
+            updatedAt: serverTimestamp()
+          });
+        }
+
+        transaction.update(orderRef, {
+          status: "cancelled",
+          cancelledAt: serverTimestamp(),
+          cancelledAtIso: new Date().toISOString(),
+          cancelledBy: adminEmail,
+          updatedAt: serverTimestamp()
+        });
+      });
+
+      updateCloudState("connected", "", "orders");
+      return { cancelledReceiptNo: targetId };
     }
 
     async function seedProductsToFirestore(productList) {
@@ -1568,7 +2053,9 @@ Bangkok 10330, Thailand
       findOrder: findOrderInFirestore,
       addAdminEmail: addAdminEmailToFirestore,
       removeAdminEmail: removeAdminEmailFromFirestore,
-      getAdminEmails: () => [...adminEmailsList]
+      getAdminEmails: () => [...adminEmailsList],
+      createPosOrder: createPosOrderTransaction,
+      cancelPosOrder: cancelPosOrderTransaction
     };
 
     // Recover & re-sync Firestore when returning to tab or restoring internet connectivity

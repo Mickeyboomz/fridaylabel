@@ -2912,6 +2912,422 @@ footer {
   body.printing-receipt .e-receipt-sheet {
     border: 1px solid #1c1c1e !important;
   }
+  body.printing-barcode > *:not(#barcode-print-root) {
+    display: none !important;
+  }
+  body.printing-barcode {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 10mm !important;
+  }
+  body.printing-barcode #barcode-print-root {
+    display: block !important;
+    width: 100% !important;
+  }
+  body.printing-barcode .barcode-print-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 10px !important;
+  }
+}
+
+/* =========================================================
+   POS IN-STORE SYSTEM & EAN-13 BARCODE MODAL (ADMIN ONLY)
+   ========================================================= */
+#barcode-print-root {
+  display: none;
+}
+
+.pos-kpi-grid {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 14px 0 18px;
+}
+
+.pos-workstation {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.pos-panel {
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+  padding: 18px;
+  border-radius: var(--radius-none);
+}
+
+.pos-cart-panel {
+  background: var(--bg-ivory);
+  border-top: 2px solid var(--slate-blue);
+}
+
+.pos-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.pos-camera-box {
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid var(--slate-blue);
+  background: var(--bg-ivory);
+}
+
+#pos-qr-reader {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #1c1c1e;
+}
+
+.pos-camera-hint {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.pos-scan-status {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: var(--slate-blue-soft);
+  border: 1px solid var(--slate-blue);
+  color: var(--slate-blue);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.pos-scan-status.is-ok {
+  background: #eff5f1;
+  border-color: #a9c7b3;
+  color: #2c5e3f;
+}
+
+.pos-scan-status.is-error {
+  background: var(--dusty-rose-soft);
+  border-color: var(--dusty-rose);
+  color: var(--dusty-rose-text);
+}
+
+.pos-barcode-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pos-barcode-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-none);
+  font-family: monospace;
+  font-size: 0.92rem;
+  letter-spacing: 0.06em;
+  background: var(--bg-white);
+  color: var(--ink);
+}
+
+.pos-barcode-row input:focus {
+  outline: none;
+  border-color: var(--slate-blue);
+}
+
+.pos-picker-head {
+  margin-bottom: 10px;
+}
+
+.pos-picker-head label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.pos-quick-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 410px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.pos-quick-item {
+  border: 1px solid var(--border);
+  background: var(--bg-ivory);
+  padding: 10px 12px;
+}
+
+.pos-quick-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pos-quick-item-top strong {
+  font-size: 0.86rem;
+  color: var(--ink-strong);
+}
+
+.pos-quick-item-top span {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--slate-blue);
+  white-space: nowrap;
+}
+
+.pos-size-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pos-size-pill {
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-white);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+  border-radius: var(--radius-none);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pos-size-pill:hover:not(:disabled) {
+  border-color: var(--slate-blue);
+  background: var(--slate-blue-soft);
+}
+
+.pos-size-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.pos-cart-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 150px;
+  max-height: 360px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.pos-cart-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+}
+
+.pos-cart-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.pos-cart-info strong {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--ink-strong);
+}
+
+.pos-cart-info small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.pos-qty-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pos-remove-btn {
+  padding: 3px 8px;
+  border: 1px solid var(--dusty-rose);
+  background: var(--dusty-rose-soft);
+  color: var(--dusty-rose-text);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.pos-checkout-box {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.pos-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+  font-size: 0.94rem;
+}
+
+.pos-total-row strong {
+  font-family: var(--font-editorial);
+  font-size: 1.65rem;
+  color: var(--ink-strong);
+}
+
+.pos-history-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pos-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.pos-history-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: var(--bg-white);
+}
+
+.pos-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 760px;
+  font-size: 0.82rem;
+}
+
+.pos-history-table th,
+.pos-history-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.pos-history-table th {
+  background: var(--bg-ivory);
+  color: var(--muted);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+}
+
+.pos-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pos-status-pill.is-paid {
+  background: #eff5f1;
+  border: 1px solid #a9c7b3;
+  color: #2c5e3f;
+}
+
+.pos-status-pill.is-cancelled {
+  background: var(--dusty-rose-soft);
+  border: 1px solid var(--dusty-rose);
+  color: var(--dusty-rose-text);
+}
+
+.pos-bill-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Barcode Label Modal & Print Grid (Admin Only) */
+.barcode-modal-grid,
+.barcode-print-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.barcode-label-card {
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  padding: 12px;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.barcode-label-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-strong);
+  margin-bottom: 2px;
+}
+
+.barcode-label-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.barcode-svg-wrap {
+  display: flex;
+  justify-content: center;
+  background: #ffffff;
+  padding: 4px 8px;
+}
+
+@media (max-width: 960px) {
+  .pos-workstation {
+    grid-template-columns: 1fr;
+  }
+  .pos-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pos-barcode-row {
+    flex-direction: column;
+  }
+  .pos-barcode-row input,
+  .pos-barcode-row button {
+    width: 100%;
+  }
+  .pos-barcode-row input {
+    font-size: 16px;
+  }
+  .pos-cart-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .pos-qty-box {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .barcode-modal-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* =========================================================

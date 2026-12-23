@@ -292,14 +292,125 @@ function createDefaultSizeStock(sizesList, existingStock = {}) {
   return map;
 }
 
+const EAN13_L_CODES = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"];
+const EAN13_G_CODES = ["0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111"];
+const EAN13_R_CODES = ["1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100"];
+const EAN13_PARITY_BY_FIRST = ["AAAAAA", "AABABB", "AABBAB", "AABBBA", "ABAABB", "ABBAAB", "ABBBAA", "ABABAB", "ABABBA", "ABBABA"];
+
+const STANDARD_SIZE_BARCODE_CODES = {
+  "2-3Y": "001",
+  "4-5Y": "002",
+  "6-7Y": "003",
+  "8-9Y": "004",
+  "10-11Y": "005",
+  "S (2-4Y)": "006",
+  "M (5-7Y)": "007",
+  "L (8-11Y)": "008",
+  "Free Size (3-11Y)": "009",
+  "S/M (2-6Y)": "010",
+  "L (7-11Y)": "011",
+  "Free Size": "012"
+};
+
+function computeEan13CheckDigit(digits12) {
+  const clean = String(digits12 || "").replace(/\D/g, "").slice(0, 12).padStart(12, "0");
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    sum += Number(clean[i]) * (i % 2 === 0 ? 1 : 3);
+  }
+  return String((10 - (sum % 10)) % 10);
+}
+
+function encodeSizeShortCode(sizeStr, fallbackIdx = 0) {
+  const s = String(sizeStr || "").trim();
+  if (STANDARD_SIZE_BARCODE_CODES[s]) return STANDARD_SIZE_BARCODE_CODES[s];
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash * 31 + s.charCodeAt(i)) % 880;
+  }
+  return String(100 + ((hash + fallbackIdx) % 880)).padStart(3, "0");
+}
+
+function generateInternalEan13(productId, sizeStr, sizeIndex = 0) {
+  const numericId = Number.isFinite(Number(productId))
+    ? Math.max(0, Math.floor(Number(productId))) % 10000
+    : Math.abs(Array.from(String(productId || "0")).reduce((a, ch) => (a * 33 + ch.charCodeAt(0)) % 10000, 7));
+  const prodPart = String(numericId).padStart(4, "0");
+  const sizePart = encodeSizeShortCode(sizeStr, sizeIndex);
+  const idxPart = String((sizeIndex + 1) % 100).padStart(2, "0");
+  const base12 = `200${prodPart}${idxPart}${sizePart}`;
+  return `${base12}${computeEan13CheckDigit(base12)}`;
+}
+
+function buildSizeBarcodes(productId, sizesList, existingBarcodes = {}) {
+  const map = {};
+  (sizesList || []).forEach((sz, idx) => {
+    const existing = String(existingBarcodes?.[sz] || "").replace(/\D/g, "");
+    if (/^\d{13}$/.test(existing)) {
+      map[sz] = existing;
+    } else {
+      map[sz] = generateInternalEan13(productId, sz, idx);
+    }
+  });
+  return map;
+}
+
+function renderEan13Svg(code13, opts = {}) {
+  const digits = String(code13 || "").replace(/\D/g, "");
+  if (digits.length !== 13) return "";
+  const firstDigit = Number(digits[0]);
+  const parity = EAN13_PARITY_BY_FIRST[firstDigit] || "AABBAB";
+
+  let bits = "101"; // Left guard
+  for (let i = 1; i <= 6; i++) {
+    const d = Number(digits[i]);
+    bits += parity[i - 1] === "A" ? EAN13_L_CODES[d] : EAN13_G_CODES[d];
+  }
+  bits += "01010"; // Center guard
+  for (let i = 7; i <= 12; i++) {
+    bits += EAN13_R_CODES[Number(digits[i])];
+  }
+  bits += "101"; // Right guard
+
+  const moduleW = opts.moduleWidth || 1.8;
+  const barH = opts.barHeight || 52;
+  const quietX = 14;
+  const totalW = Math.round(quietX * 2 + bits.length * moduleW);
+  const totalH = barH + 22;
+
+  let rects = "";
+  let runStart = -1;
+  for (let i = 0; i <= bits.length; i++) {
+    if (i < bits.length && bits[i] === "1") {
+      if (runStart < 0) runStart = i;
+    } else if (runStart >= 0) {
+      const x = (quietX + runStart * moduleW).toFixed(2);
+      const w = ((i - runStart) * moduleW).toFixed(2);
+      rects += `<rect x="${x}" y="4" width="${w}" height="${barH}" fill="#000000"/>`;
+      runStart = -1;
+    }
+  }
+
+  const formattedText = `${digits[0]}  ${digits.slice(1, 7)}  ${digits.slice(7, 13)}`;
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}" role="img" aria-label="EAN-13 Barcode ${digits}" style="background:#ffffff;max-width:100%;height:auto;">
+      <rect x="0" y="0" width="${totalW}" height="${totalH}" fill="#ffffff"/>
+      ${rects}
+      <text x="${totalW / 2}" y="${barH + 17}" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="600" letter-spacing="1.2" fill="#000000">${formattedText}</text>
+    </svg>
+  `;
+}
+
 function normalizeProductRecord(raw) {
   const sizes = Array.isArray(raw.sizes) && raw.sizes.length > 0 ? raw.sizes : ["2-3Y", "4-5Y", "6-7Y", "8-9Y", "10-11Y"];
+  const normalizedId = Number.isFinite(Number(raw.id)) ? Number(raw.id) : String(raw.id);
   return {
     ...raw,
-    id: Number.isFinite(Number(raw.id)) ? Number(raw.id) : String(raw.id),
+    id: normalizedId,
     price: Number(raw.price || 0),
     sizes,
     sizeStock: createDefaultSizeStock(sizes, raw.sizeStock || {}),
+    sizeBarcodes: buildSizeBarcodes(normalizedId, sizes, raw.sizeBarcodes || {}),
     isActive: raw.isActive !== false
   };
 }
@@ -1091,6 +1202,8 @@ function navigateTo(pageId, scrollTarget = null, updateHash = true) {
 
   if (targetPage === "dashboard") {
     syncAdminGateUI();
+  } else if (typeof stopPosCameraScanner === "function") {
+    stopPosCameraScanner();
   }
   if (targetPage === "checkout") {
     syncGoogleAuthUI();
@@ -1292,8 +1405,9 @@ function getCumulativeMemberTier(user = getGoogleUser()) {
     };
   }
   const orders = getCustomerOrdersList();
-  // Strictly count ONLY completed/confirmed orders ("ยืนยันแล้ว (รอแพ็ก)" or "จัดส่งแล้ว")
+  // Strictly count ONLY completed/confirmed ONLINE orders ("ยืนยันแล้ว (รอแพ็ก)" or "จัดส่งแล้ว"), never POS
   const qualifying = orders.filter((o) => {
+    if (o.channel === "pos") return false;
     const st = normalizeOrderStatus(o.status);
     return st === "ยืนยันแล้ว (รอแพ็ก)" || st === "จัดส่งแล้ว";
   });
@@ -1684,13 +1798,13 @@ function getCustomerOrdersList() {
   const mergedMap = new Map();
   if (hasCustomerCloudOrdersSnapshot) {
     customerCloudOrders.forEach((o) => {
-      if (o?.orderId) mergedMap.set(o.orderId, o);
+      if (o?.orderId && o.channel !== "pos") mergedMap.set(o.orderId, o);
     });
   }
   try {
     const localList = JSON.parse(localStorage.getItem("friday_label_orders") || "[]");
     localList.forEach((o) => {
-      if (!o?.orderId) return;
+      if (!o?.orderId || o.channel === "pos") return;
       const sameUser =
         (user.uid && o.uid === user.uid) ||
         (user.email && o.googleEmail && o.googleEmail.toLowerCase() === user.email.toLowerCase());
@@ -2294,7 +2408,7 @@ function populateSlipDateFilters(orders) {
 function renderAdminSlips() {
   const container = document.getElementById("admin-slips-container");
   if (!container) return;
-  const orders = getStoredOrders();
+  const orders = getStoredOrders().filter((o) => o.channel !== "pos");
   populateSlipDateFilters(orders);
 
   const fYear = document.getElementById("slip-filter-year")?.value || "all";
@@ -2506,7 +2620,7 @@ document.getElementById("admin-slips-container")?.addEventListener("keydown", (e
 
 function renderDashboard() {
   if (!isAdminAuthenticated()) return;
-  const allOrders = getStoredOrders();
+  const allOrders = getStoredOrders().filter((o) => o.channel !== "pos");
   const activeOrders = allOrders.filter(
     (o) => normalizeOrderStatus(o.status) !== "ยกเลิก / สลิปไม่ถูกต้อง"
   );
@@ -2706,6 +2820,9 @@ function renderDashboard() {
   renderAdminSlips();
   renderAdminInventory();
   renderAdminManager();
+  if (activeDashTab === "pos") {
+    renderPosTab();
+  }
 }
 
 function renderAdminManager() {
@@ -2818,16 +2935,30 @@ document.getElementById("admin-emails-list")?.addEventListener("click", async (e
 let activeDashTab = "overview";
 
 function switchDashTab(tabName) {
-  activeDashTab = tabName === "inventory" ? "inventory" : "overview";
+  if (tabName === "inventory") activeDashTab = "inventory";
+  else if (tabName === "pos") activeDashTab = "pos";
+  else activeDashTab = "overview";
+
   document.querySelectorAll("[data-dash-tab]").forEach((b) => {
     b.classList.toggle("active", b.dataset.dashTab === activeDashTab);
   });
   const ov = document.getElementById("dash-panel-overview");
   const inv = document.getElementById("dash-panel-inventory");
+  const pos = document.getElementById("dash-panel-pos");
   if (ov) ov.style.display = activeDashTab === "overview" ? "block" : "none";
   if (inv) inv.style.display = activeDashTab === "inventory" ? "block" : "none";
+  if (pos) pos.style.display = activeDashTab === "pos" ? "block" : "none";
+
+  if (activeDashTab !== "pos") {
+    stopPosCameraScanner();
+  }
   if (activeDashTab === "inventory") {
     renderAdminInventory();
+  } else if (activeDashTab === "pos") {
+    renderPosTab();
+    if (window.innerWidth > 860) {
+      setTimeout(() => document.getElementById("pos-barcode-input")?.focus(), 40);
+    }
   }
 }
 
@@ -2930,6 +3061,7 @@ function renderAdminInventory() {
                 <button type="button" class="inv-toggle-btn ${isActive ? "is-active" : "is-paused"}" data-inv-toggle="${escapeHtml(String(p.id))}">
                   ${isActive ? "เปิดขายอยู่" : "ปิดการขาย"}
                 </button>
+                <button type="button" class="btn-outline-sm" data-inv-barcode="${escapeHtml(String(p.id))}" style="padding:5px 11px;font-size:0.76rem;">บาร์โค้ด 13 หลัก</button>
                 <button type="button" class="btn-outline-sm" data-inv-edit="${escapeHtml(String(p.id))}" style="padding:5px 11px;font-size:0.76rem;">แก้ไขข้อมูล</button>
               </div>
             </div>
@@ -3239,6 +3371,7 @@ function openProductEditorModal(productId = null) {
       desc: document.getElementById("pe-desc").value.trim(),
       stockNote: existing?.stockNote || "Friday Label · พร้อมส่ง",
       sizeStock: createDefaultSizeStock(parsedSizes.length > 0 ? parsedSizes : ["Free Size"], existing?.sizeStock || {}),
+      sizeBarcodes: buildSizeBarcodes(nextId, parsedSizes.length > 0 ? parsedSizes : ["Free Size"], existing?.sizeBarcodes || {}),
       isActive: existing ? existing.isActive !== false : true
     };
     closeModal();
@@ -3279,6 +3412,12 @@ document.getElementById("admin-inventory-list")?.addEventListener("click", async
   const editBtn = e.target.closest("[data-inv-edit]");
   if (editBtn) {
     openProductEditorModal(editBtn.dataset.invEdit);
+    return;
+  }
+
+  const barcodeBtn = e.target.closest("[data-inv-barcode]");
+  if (barcodeBtn) {
+    openProductBarcodeModal(barcodeBtn.dataset.invBarcode);
     return;
   }
 
@@ -3492,7 +3631,7 @@ document.getElementById("track-order-btn").addEventListener("click", async () =>
     found = await window.fridayFirebaseDb.findOrder(rawQ);
   }
   if (!found) {
-    const orders = getStoredOrders();
+    const orders = getStoredOrders().filter((o) => isAdminAuthenticated() || o.channel !== "pos");
     found = orders.slice().reverse().find(
       (o) =>
         (o.orderId && o.orderId.toLowerCase().includes(q)) ||
@@ -3665,47 +3804,66 @@ document.getElementById("open-size-guide-btn").addEventListener("click", () => {
 });
 
 function buildEReceiptHtml(order) {
+  const isPos = order?.channel === "pos";
   const fullAddr = order.houseAddress
     ? `${order.houseAddress} แขวง/ตำบล ${order.subdistrict || "-"} เขต/อำเภอ ${order.district || "-"} จ.${order.province || "-"} ${order.zipcode || ""}`
     : order.addressNote || "-";
   const dateLabel = order.timestamp ? new Date(order.timestamp).toLocaleString("th-TH") : "-";
   const discPct = Number(order.memberDiscountPct || 0);
   const discAmt = Number(order.discount || 0);
+
+  const posItemsArr = Array.isArray(order.items) ? order.items : [];
+  const lineItems = isPos && posItemsArr.length > 0
+    ? posItemsArr.map((it) => ({
+        name: it.name,
+        size: it.size,
+        qty: Number(it.qty || 1),
+        price: Number(it.unitPrice ?? it.price ?? 0)
+      }))
+    : Array.isArray(order.itemDetails) && order.itemDetails.length > 0
+    ? order.itemDetails.map((it) => ({
+        name: it.name,
+        size: it.size,
+        qty: Number(it.qty || 1),
+        price: Number(it.price || 0)
+      }))
+    : [];
+
   const rowsHtml =
-    Array.isArray(order.itemDetails) && order.itemDetails.length > 0
-      ? order.itemDetails
+    lineItems.length > 0
+      ? lineItems
           .map((it) => {
-            const qty = Number(it.qty || 1);
-            const price = Number(it.price || 0);
             return `
               <tr>
                 <td>${escapeHtml(it.name)}</td>
                 <td>${escapeHtml(it.size || "-")}</td>
-                <td>${qty}</td>
-                <td>${formatBaht(price)}</td>
-                <td>${formatBaht(price * qty)}</td>
+                <td>${it.qty}</td>
+                <td>${formatBaht(it.price)}</td>
+                <td>${formatBaht(it.price * it.qty)}</td>
               </tr>
             `;
           })
           .join("")
-      : `<tr><td colspan="4">${escapeHtml(order.items || "-")}</td><td>${formatBaht(order.subtotal || order.totalAmount)}</td></tr>`;
+      : `<tr><td colspan="4">${escapeHtml(typeof order.items === "string" ? order.items : "-")}</td><td>${formatBaht(order.subtotal || order.totalAmount)}</td></tr>`;
 
-  return `
-    <div class="e-receipt-sheet">
-      <div class="e-receipt-head">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="./assets/logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
-          <div>
-            <strong style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; letter-spacing: 0.08em; display: block;">FRIDAY LABEL — MAISON ENFANT</strong>
-            <span style="font-size: 0.74rem; color: var(--muted);">Siam Paragon · Kids' Planet Zone, 3rd Floor · Bangkok 10330</span>
-          </div>
+  const displayReceiptId = order.receiptNo || order.orderId || "-";
+  const posStatusLabel = order.status === "cancelled" ? "ยกเลิกแล้ว" : "ชำระแล้ว (POS หน้าร้าน)";
+  const metaGridHtml = isPos
+    ? `
+      <div class="e-receipt-meta-grid">
+        <div>
+          <div><strong>วันที่ขาย (POS):</strong> ${escapeHtml(dateLabel)}</div>
+          <div><strong>ช่องทางการขาย:</strong> POS หน้าร้าน (Siam Paragon ชั้น 3)</div>
+          <div><strong>ผู้ทำรายการ:</strong> ${escapeHtml(order.createdBy || "-")}</div>
         </div>
-        <div style="text-align: right;">
-          <div style="font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);">OFFICIAL E-RECEIPT</div>
-          <strong style="font-size: 1rem;">${escapeHtml(order.orderId)}</strong>
+        <div>
+          <div><strong>สถานะบิล:</strong> ${escapeHtml(posStatusLabel)}</div>
+          <div><strong>วิธีชำระเงิน:</strong> ${escapeHtml(order.paymentMethod || "-")}</div>
+          ${order.cancelledBy ? `<div><strong>ยกเลิกโดย:</strong> ${escapeHtml(order.cancelledBy)}</div>` : ""}
         </div>
       </div>
-
+    `
+    : `
       <div class="e-receipt-meta-grid">
         <div>
           <div><strong>วันที่สั่งซื้อ:</strong> ${escapeHtml(dateLabel)}</div>
@@ -3718,22 +3876,22 @@ function buildEReceiptHtml(order) {
           <div><strong>เลขพัสดุ (Tracking):</strong> ${escapeHtml(order.trackingNumber || "รอร้านจัดส่ง")}</div>
         </div>
       </div>
+    `;
 
-      <table class="e-receipt-table">
-        <thead>
-          <tr>
-            <th>รายการสินค้า</th>
-            <th>ไซซ์</th>
-            <th>จำนวน</th>
-            <th>ราคา/หน่วย</th>
-            <th>รวม</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-      </table>
-
+  const totalsHtml = isPos
+    ? `
+      <div class="e-receipt-totals">
+        <div class="e-rec-row">
+          <span>วิธีชำระเงิน</span>
+          <span>${escapeHtml(order.paymentMethod || "-")}</span>
+        </div>
+        <div class="e-rec-row e-rec-net">
+          <span>ยอดชำระสุทธิ (POS)</span>
+          <span>${formatBaht(order.totalAmount)}</span>
+        </div>
+      </div>
+    `
+    : `
       <div class="e-receipt-totals">
         <div class="e-rec-row">
           <span>รวมราคาสินค้า</span>
@@ -3752,6 +3910,42 @@ function buildEReceiptHtml(order) {
           <span>${formatBaht(order.totalAmount)}</span>
         </div>
       </div>
+    `;
+
+  return `
+    <div class="e-receipt-sheet">
+      <div class="e-receipt-head">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <img src="./assets/logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
+          <div>
+            <strong style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; letter-spacing: 0.08em; display: block;">FRIDAY LABEL — MAISON ENFANT</strong>
+            <span style="font-size: 0.74rem; color: var(--muted);">Siam Paragon · Kids' Planet Zone, 3rd Floor · Bangkok 10330</span>
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);">${isPos ? "IN-STORE POS RECEIPT" : "OFFICIAL E-RECEIPT"}</div>
+          <strong style="font-size: 1rem;">${escapeHtml(displayReceiptId)}</strong>
+        </div>
+      </div>
+
+      ${metaGridHtml}
+
+      <table class="e-receipt-table">
+        <thead>
+          <tr>
+            <th>รายการสินค้า</th>
+            <th>ไซซ์</th>
+            <th>จำนวน</th>
+            <th>ราคา/หน่วย</th>
+            <th>รวม</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      ${totalsHtml}
     </div>
   `;
 }
@@ -4187,6 +4381,691 @@ document.getElementById("google-modal-close")?.addEventListener("click", closeGo
 document.getElementById("google-browse-guest-btn")?.addEventListener("click", closeGoogleLoginModal);
 document.getElementById("google-login-modal")?.addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeGoogleLoginModal();
+});
+
+// ============================================================================
+// IN-STORE POS SYSTEM, EAN-13 BARCODES & ATOMIC TRANSACTIONS (ADMIN ONLY)
+// ============================================================================
+let posCart = [];
+let posScannerInstance = null;
+let posCameraRunning = false;
+let posLastScanAt = 0;
+let posCheckoutBusy = false;
+
+function playPosBeep(ok = true) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(ok ? 980 : 320, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (ok ? 0.14 : 0.24));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (ok ? 0.15 : 0.25));
+  } catch {}
+}
+
+function setPosScanStatus(msg, tone = "info") {
+  const el = document.getElementById("pos-scan-status");
+  if (!el) return;
+  el.classList.remove("is-ok", "is-error");
+  if (tone === "ok") el.classList.add("is-ok");
+  else if (tone === "error") el.classList.add("is-error");
+  el.textContent = msg;
+}
+
+function findProductSizeByBarcode(rawCode) {
+  const clean = String(rawCode || "").replace(/\D/g, "").trim();
+  if (!clean) return null;
+  for (const prod of products) {
+    const barcodes = prod.sizeBarcodes || buildSizeBarcodes(prod.id, prod.sizes);
+    for (const sz of prod.sizes || []) {
+      if (String(barcodes[sz] || "") === clean) {
+        return { prod, size: sz, code: clean, paused: prod.isActive === false };
+      }
+    }
+  }
+  return null;
+}
+
+function generatePosReceiptNo() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  const rand = String(Math.floor(1000 + Math.random() * 9000));
+  return `POS-${y}${m}${day}-${rand}`;
+}
+
+function openProductBarcodeModal(productId) {
+  if (!isAdminAuthenticated()) return;
+  const prod = products.find((p) => String(p.id) === String(productId));
+  if (!prod) return;
+  const barcodes = prod.sizeBarcodes || buildSizeBarcodes(prod.id, prod.sizes);
+  const cardsHtml = (prod.sizes || [])
+    .map((sz) => {
+      const code = barcodes[sz] || "";
+      const st = getSizeStock(prod, sz);
+      return `
+        <div class="barcode-label-card">
+          <div class="barcode-label-title">${escapeHtml(prod.name)}</div>
+          <div class="barcode-label-sub">ไซซ์ ${escapeHtml(sz)} · ${formatBaht(prod.price)} · คงเหลือ ${st}</div>
+          <div class="barcode-svg-wrap">${renderEan13Svg(code)}</div>
+          <div style="margin-top:6px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn-outline-sm" data-copy-ean="${escapeHtml(code)}" style="padding:3px 10px;font-size:0.72rem;">คัดลอก ${escapeHtml(code)}</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+      <div>
+        <span class="section-kicker" style="margin-bottom:4px;">Internal EAN-13 · Admin &amp; POS Only</span>
+        <h3>บาร์โค้ด 13 หลัก · ${escapeHtml(prod.name)}</h3>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-sm" id="barcode-print-btn">พิมพ์ป้ายบาร์โค้ดทั้งหมด</button>
+        <button type="button" class="btn-outline-sm" id="barcode-modal-close">ปิด</button>
+      </div>
+    </div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">
+      ใช้สแกนผ่านกล้องในแท็บ &quot;POS หน้าร้าน&quot; หรือคัดลอกเลข 13 หลักเพื่อทดสอบกด Enter ในช่องรับบาร์โค้ดได้ทันที
+    </p>
+    <div class="barcode-modal-grid" id="barcode-modal-grid">${cardsHtml}</div>
+  `);
+
+  document.getElementById("barcode-modal-close")?.addEventListener("click", closeModal);
+  document.getElementById("barcode-print-btn")?.addEventListener("click", () => {
+    const printRoot = document.getElementById("barcode-print-root");
+    if (!printRoot) {
+      window.print();
+      return;
+    }
+    const printCards = (prod.sizes || [])
+      .map((sz) => {
+        const code = barcodes[sz] || "";
+        return `
+          <div class="barcode-label-card">
+            <div class="barcode-label-title">FRIDAY LABEL · ${escapeHtml(prod.name)}</div>
+            <div class="barcode-label-sub">Size: ${escapeHtml(sz)} · ${formatBaht(prod.price)}</div>
+            <div class="barcode-svg-wrap">${renderEan13Svg(code, { moduleWidth: 1.65, barHeight: 46 })}</div>
+          </div>
+        `;
+      })
+      .join("");
+    printRoot.innerHTML = `<div class="barcode-print-grid">${printCards}</div>`;
+    document.body.classList.add("printing-barcode");
+    const cleanup = () => {
+      document.body.classList.remove("printing-barcode");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    setTimeout(() => {
+      window.print();
+      setTimeout(cleanup, 1200);
+    }, 60);
+  });
+  document.getElementById("barcode-modal-grid")?.addEventListener("click", async (ev) => {
+    const copyBtn = ev.target.closest("[data-copy-ean]");
+    if (!copyBtn) return;
+    const code = copyBtn.dataset.copyEan;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(`คัดลอกบาร์โค้ด ${code} แล้ว`);
+    } catch {
+      showToast(`บาร์โค้ด: ${code}`);
+    }
+  });
+}
+
+function addPosCartItem(productId, size) {
+  if (!isAdminAuthenticated()) return false;
+  const prod = products.find((p) => String(p.id) === String(productId));
+  if (!prod || prod.isActive === false) {
+    showToast("สินค้านี้ปิดการขายหรือไม่พบในระบบ");
+    playPosBeep(false);
+    return false;
+  }
+  const avail = getSizeStock(prod, size);
+  if (avail <= 0) {
+    const msg = `"${prod.name}" (ไซซ์ ${size}) สินค้าหมดสต็อก (0 ชิ้น)`;
+    setPosScanStatus(msg, "error");
+    showToast(msg);
+    playPosBeep(false);
+    return false;
+  }
+  const existing = posCart.find((it) => String(it.productId) === String(prod.id) && it.size === size);
+  const nextQty = (existing ? existing.qty : 0) + 1;
+  if (nextQty > avail) {
+    const msg = `"${prod.name}" (ไซซ์ ${size}) คงเหลือเพียง ${avail} ชิ้น ไม่สามารถเพิ่มเกินสต็อกได้`;
+    setPosScanStatus(msg, "error");
+    showToast(msg);
+    playPosBeep(false);
+    return false;
+  }
+  if (existing) {
+    existing.qty = nextQty;
+    existing.unitPrice = Number(prod.price || 0);
+  } else {
+    posCart.push({
+      productId: prod.id,
+      name: prod.name,
+      size,
+      unitPrice: Number(prod.price || 0),
+      qty: 1
+    });
+  }
+  const okMsg = `เพิ่ม "${prod.name}" (ไซซ์ ${size}) ลงบิลแล้ว · จำนวน ${nextQty}/${avail} ชิ้น`;
+  setPosScanStatus(okMsg, "ok");
+  playPosBeep(true);
+  renderPosCart();
+  return true;
+}
+
+function changePosCartQty(productId, size, delta) {
+  const idx = posCart.findIndex((it) => String(it.productId) === String(productId) && it.size === size);
+  if (idx === -1) return;
+  const prod = products.find((p) => String(p.id) === String(productId));
+  const maxAvail = prod ? getSizeStock(prod, size) : posCart[idx].qty;
+  const next = posCart[idx].qty + delta;
+  if (next <= 0) {
+    posCart.splice(idx, 1);
+  } else if (next > maxAvail) {
+    showToast(`สต็อกไซซ์ ${size} คงเหลือเพียง ${maxAvail} ชิ้นครับ`);
+    return;
+  } else {
+    posCart[idx].qty = next;
+  }
+  renderPosCart();
+}
+
+function removePosCartItem(productId, size) {
+  posCart = posCart.filter((it) => !(String(it.productId) === String(productId) && it.size === size));
+  renderPosCart();
+}
+
+function handlePosBarcodeScan(rawCode, source = "input") {
+  const match = findProductSizeByBarcode(rawCode);
+  if (!match) {
+    const clean = String(rawCode || "").trim();
+    const msg = `ไม่พบรหัสบาร์โค้ด "${clean}" ในระบบสินค้า Friday Label`;
+    setPosScanStatus(msg, "error");
+    showToast(msg);
+    playPosBeep(false);
+    return false;
+  }
+  if (match.paused) {
+    const msg = `"${match.prod.name}" กำลังปิดการขายอยู่`;
+    setPosScanStatus(msg, "error");
+    showToast(msg);
+    playPosBeep(false);
+    return false;
+  }
+  const added = addPosCartItem(match.prod.id, match.size);
+  if (added && source === "camera") {
+    showToast(`สแกนสำเร็จ: ${match.prod.name} (${match.size})`);
+  }
+  return added;
+}
+
+async function stopPosCameraScanner() {
+  const wrap = document.getElementById("pos-qr-reader-wrap");
+  const toggleBtn = document.getElementById("pos-camera-toggle-btn");
+  if (posScannerInstance && posCameraRunning) {
+    try {
+      await posScannerInstance.stop();
+    } catch {}
+    try {
+      posScannerInstance.clear();
+    } catch {}
+  }
+  posCameraRunning = false;
+  if (wrap) wrap.style.display = "none";
+  if (toggleBtn) toggleBtn.textContent = "เปิดกล้องสแกน";
+}
+
+async function startPosCameraScanner() {
+  if (!isAdminAuthenticated()) return;
+  if (posCameraRunning) {
+    await stopPosCameraScanner();
+    return;
+  }
+  if (typeof window.Html5Qrcode !== "function") {
+    const msg = "กำลังโหลดไลบรารีกล้อง (html5-qrcode) หรือไม่พบการเชื่อมต่ออินเทอร์เน็ต";
+    setPosScanStatus(msg, "error");
+    showToast(msg);
+    return;
+  }
+
+  const wrap = document.getElementById("pos-qr-reader-wrap");
+  const toggleBtn = document.getElementById("pos-camera-toggle-btn");
+  if (wrap) wrap.style.display = "block";
+  if (toggleBtn) {
+    toggleBtn.disabled = true;
+    toggleBtn.textContent = "กำลังเปิดกล้อง...";
+  }
+
+  try {
+    if (!posScannerInstance) {
+      posScannerInstance = new window.Html5Qrcode("pos-qr-reader");
+    }
+    const config = {
+      fps: 10,
+      qrbox: { width: 250, height: 130 },
+      aspectRatio: 1.6
+    };
+    const onDecoded = (decodedText) => {
+      const now = Date.now();
+      // Cooldown 1.8s after each scan to prevent duplicate burst scans
+      if (now - posLastScanAt < 1800) return;
+      posLastScanAt = now;
+      handlePosBarcodeScan(decodedText, "camera");
+    };
+    await posScannerInstance.start({ facingMode: "environment" }, config, onDecoded, () => {});
+    posCameraRunning = true;
+    setPosScanStatus("กล้องพร้อมสแกนแล้ว — หันกล้องไปที่บาร์โค้ด 13 หลัก", "ok");
+    if (toggleBtn) toggleBtn.textContent = "ปิดกล้องสแกน";
+  } catch (err) {
+    console.error("POS camera error:", err);
+    posCameraRunning = false;
+    if (wrap) wrap.style.display = "none";
+    const errMsg = `ไม่สามารถเปิดกล้องได้: ${err?.message || "กรุณาอนุญาตสิทธิ์กล้องบนเบราว์เซอร์ หรือใช้เครื่องสแกน USB แทน"}`;
+    setPosScanStatus(errMsg, "error");
+    showToast(errMsg);
+    if (toggleBtn) toggleBtn.textContent = "เปิดกล้องสแกน";
+  } finally {
+    if (toggleBtn) toggleBtn.disabled = false;
+  }
+}
+
+function renderPosQuickPicker() {
+  const pickerEl = document.getElementById("pos-product-picker");
+  if (!pickerEl) return;
+  const q = (document.getElementById("pos-quick-search")?.value || "").trim().toLowerCase();
+  const activeProds = products.filter((p) => {
+    if (p.isActive === false) return false;
+    if (!q) return true;
+    const barcodes = p.sizeBarcodes || {};
+    const matchCode = Object.values(barcodes).some((c) => String(c).includes(q));
+    return p.name.toLowerCase().includes(q) || (p.label || "").toLowerCase().includes(q) || matchCode;
+  });
+
+  if (activeProds.length === 0) {
+    pickerEl.innerHTML = `<p style="font-size:0.82rem;color:var(--muted);padding:10px;">ไม่พบสินค้าที่เปิดขายในคำค้นนี้</p>`;
+    return;
+  }
+
+  pickerEl.innerHTML = activeProds
+    .map((p) => {
+      const pills = (p.sizes || [])
+        .map((sz) => {
+          const st = getSizeStock(p, sz);
+          return `<button type="button" class="pos-size-pill" data-pos-add-pid="${escapeHtml(String(p.id))}" data-pos-add-size="${escapeHtml(sz)}" ${st <= 0 ? "disabled" : ""}>${escapeHtml(sz)} (${st})</button>`;
+        })
+        .join("");
+      return `
+        <div class="pos-quick-item">
+          <div class="pos-quick-item-top">
+            <strong>${escapeHtml(p.name)}</strong>
+            <span>${formatBaht(p.price)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="pos-size-pills">${pills}</div>
+            <button type="button" class="btn-outline-sm" data-inv-barcode="${escapeHtml(String(p.id))}" style="padding:3px 8px;font-size:0.7rem;">บาร์โค้ด</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderPosCart() {
+  const listEl = document.getElementById("pos-cart-items");
+  const totalEl = document.getElementById("pos-cart-total");
+  const countEl = document.getElementById("pos-cart-count");
+  const checkoutBtn = document.getElementById("pos-checkout-btn");
+  if (!listEl || !totalEl || !countEl || !checkoutBtn) return;
+
+  const totalQty = posCart.reduce((s, it) => s + Number(it.qty || 0), 0);
+  const totalAmount = posCart.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 0), 0);
+
+  countEl.textContent = String(totalQty);
+  totalEl.textContent = formatBaht(totalAmount);
+  checkoutBtn.disabled = posCheckoutBusy || posCart.length === 0;
+
+  if (posCart.length === 0) {
+    listEl.innerHTML = `<p style="font-size:0.84rem;color:var(--muted);padding:18px;text-align:center;background:var(--bg-white);border:1px dashed var(--border-strong);">ยังไม่มีรายการในบิล — สแกนบาร์โค้ด 13 หลัก หรือแตะเลือกไซซ์สินค้าด้านซ้ายได้เลย</p>`;
+    return;
+  }
+
+  listEl.innerHTML = posCart
+    .map((it) => {
+      const prod = products.find((p) => String(p.id) === String(it.productId));
+      const stockNow = prod ? getSizeStock(prod, it.size) : it.qty;
+      return `
+        <div class="pos-cart-row">
+          <div class="pos-cart-info">
+            <strong>${escapeHtml(it.name)}</strong>
+            <small>ไซซ์ ${escapeHtml(it.size)} · ${formatBaht(it.unitPrice)}/ชิ้น · สต็อกคงเหลือ ${stockNow}</small>
+          </div>
+          <div class="pos-qty-box">
+            <button type="button" class="qty-btn" data-pos-qty-pid="${escapeHtml(String(it.productId))}" data-pos-qty-size="${escapeHtml(it.size)}" data-pos-delta="-1">-</button>
+            <strong style="min-width:22px;text-align:center;">${it.qty}</strong>
+            <button type="button" class="qty-btn" data-pos-qty-pid="${escapeHtml(String(it.productId))}" data-pos-qty-size="${escapeHtml(it.size)}" data-pos-delta="1" ${it.qty >= stockNow ? "disabled" : ""}>+</button>
+            <button type="button" class="pos-remove-btn" data-pos-remove-pid="${escapeHtml(String(it.productId))}" data-pos-remove-size="${escapeHtml(it.size)}">ลบ</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderPosSummaryAndHistory() {
+  const kpiEl = document.getElementById("pos-kpi-summary");
+  const histEl = document.getElementById("pos-history-container");
+  if (!kpiEl || !histEl) return;
+
+  const posOrders = getStoredOrders().filter((o) => o.channel === "pos");
+  const paidBills = posOrders.filter((o) => o.status === "paid");
+  const cancelledBills = posOrders.filter((o) => o.status === "cancelled");
+
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+  const posTotalRevenue = paidBills.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+  const posTodayRevenue = paidBills
+    .filter((o) => (o.dateKey || getOrderDateParts(o).dateKey) === todayKey)
+    .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+
+  kpiEl.innerHTML = `
+    <div class="kpi-card">
+      <span>ยอดขายหน้าร้านรวม (เฉพาะ POS ที่ชำระแล้ว)</span>
+      <strong>${formatBaht(posTotalRevenue)}</strong>
+    </div>
+    <div class="kpi-card">
+      <span>ยอดขายหน้าร้านวันนี้</span>
+      <strong>${formatBaht(posTodayRevenue)}</strong>
+    </div>
+    <div class="kpi-card">
+      <span>บิลหน้าร้านทั้งหมด (POS)</span>
+      <strong>${paidBills.length} บิล${cancelledBills.length > 0 ? ` <small style="font-size:0.74rem;color:var(--dusty-rose-text);">(ยกเลิก ${cancelledBills.length})</small>` : ""}</strong>
+    </div>
+  `;
+
+  const searchQ = (document.getElementById("pos-history-search")?.value || "").trim().toLowerCase();
+  const filtered = posOrders
+    .filter((o) => {
+      if (!searchQ) return true;
+      const rNo = String(o.receiptNo || o.orderId || "").toLowerCase();
+      const itemsText = Array.isArray(o.items)
+        ? o.items.map((x) => `${x.name} ${x.size}`).join(" ").toLowerCase()
+        : String(o.items || "").toLowerCase();
+      return rNo.includes(searchQ) || itemsText.includes(searchQ) || String(o.createdBy || "").toLowerCase().includes(searchQ);
+    })
+    .sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+
+  if (filtered.length === 0) {
+    histEl.innerHTML = `<p style="font-size:0.86rem;color:var(--muted);padding:16px;background:var(--bg-ivory);border:1px solid var(--border);">ยังไม่มีประวัติบิลหน้าร้าน (POS) ในระบบ</p>`;
+    return;
+  }
+
+  const rowsHtml = filtered
+    .map((o) => {
+      const rNo = o.receiptNo || o.orderId || "-";
+      const isCancelled = o.status === "cancelled";
+      const dateStr = o.timestamp ? new Date(o.timestamp).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "-";
+      const itemsText = Array.isArray(o.items)
+        ? o.items.map((it) => `${escapeHtml(it.name)} (${escapeHtml(it.size)}) × ${Number(it.qty || 1)}`).join("<br/>")
+        : escapeHtml(String(o.items || "-"));
+
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(rNo)}</strong>
+            <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">${escapeHtml(dateStr)}</div>
+          </td>
+          <td>${itemsText}</td>
+          <td>${escapeHtml(o.paymentMethod || "-")}</td>
+          <td><strong>${formatBaht(o.totalAmount)}</strong></td>
+          <td style="font-size:0.76rem;color:var(--muted);word-break:break-all;">${escapeHtml(o.createdBy || "-")}</td>
+          <td>
+            <span class="pos-status-pill ${isCancelled ? "is-cancelled" : "is-paid"}">
+              ${isCancelled ? "ยกเลิกแล้ว" : "ชำระแล้ว"}
+            </span>
+          </td>
+          <td>
+            <div class="pos-bill-actions">
+              <button type="button" class="btn-outline-sm" data-pos-receipt="${escapeHtml(rNo)}" style="padding:4px 10px;font-size:0.74rem;">ดูใบเสร็จ</button>
+              ${
+                isCancelled
+                  ? ""
+                  : `<button type="button" class="btn-danger-outline" data-pos-cancel="${escapeHtml(rNo)}" style="padding:4px 10px;font-size:0.74rem;">ยกเลิกบิล</button>`
+              }
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  histEl.innerHTML = `
+    <div class="pos-history-table-wrap">
+      <table class="pos-history-table">
+        <thead>
+          <tr>
+            <th>เลขที่บิล / เวลา</th>
+            <th>รายการสินค้า</th>
+            <th>ชำระโดย</th>
+            <th>ยอดรวม</th>
+            <th>ผู้ขาย (Admin)</th>
+            <th>สถานะ</th>
+            <th>จัดการบิล</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderPosTab() {
+  if (!isAdminAuthenticated()) return;
+  renderPosQuickPicker();
+  renderPosCart();
+  renderPosSummaryAndHistory();
+}
+
+document.getElementById("pos-camera-toggle-btn")?.addEventListener("click", startPosCameraScanner);
+
+document.getElementById("pos-barcode-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const inp = document.getElementById("pos-barcode-input");
+  const code = (inp?.value || "").trim();
+  if (!code) return;
+  handlePosBarcodeScan(code, "input");
+  if (inp) {
+    inp.value = "";
+    inp.focus();
+  }
+});
+
+document.getElementById("pos-quick-search")?.addEventListener("input", renderPosQuickPicker);
+document.getElementById("pos-history-search")?.addEventListener("input", renderPosSummaryAndHistory);
+
+document.getElementById("pos-product-picker")?.addEventListener("click", (e) => {
+  const addBtn = e.target.closest("[data-pos-add-pid]");
+  if (addBtn) {
+    addPosCartItem(addBtn.dataset.posAddPid, addBtn.dataset.posAddSize);
+    return;
+  }
+  const barcodeBtn = e.target.closest("[data-inv-barcode]");
+  if (barcodeBtn) {
+    openProductBarcodeModal(barcodeBtn.dataset.invBarcode);
+  }
+});
+
+document.getElementById("pos-cart-items")?.addEventListener("click", (e) => {
+  const qtyBtn = e.target.closest("[data-pos-qty-pid]");
+  if (qtyBtn) {
+    changePosCartQty(qtyBtn.dataset.posQtyPid, qtyBtn.dataset.posQtySize, Number(qtyBtn.dataset.posDelta));
+    return;
+  }
+  const remBtn = e.target.closest("[data-pos-remove-pid]");
+  if (remBtn) {
+    removePosCartItem(remBtn.dataset.posRemovePid, remBtn.dataset.posRemoveSize);
+  }
+});
+
+document.getElementById("pos-clear-cart-btn")?.addEventListener("click", () => {
+  posCart = [];
+  setPosScanStatus("ล้างรายการในบิลปัจจุบันแล้ว", "info");
+  renderPosCart();
+});
+
+document.getElementById("pos-checkout-btn")?.addEventListener("click", async () => {
+  if (!isAdminAuthenticated()) {
+    showToast("สิทธิ์ไม่เพียงพอ: กรุณาล็อกอินบัญชี Admin");
+    return;
+  }
+  if (posCart.length === 0 || posCheckoutBusy) return;
+  if (!window.fridayFirebaseDb?.createPosOrder) {
+    showToast("ระบบ Firestore Transaction ยังไม่พร้อมใช้งาน");
+    return;
+  }
+
+  const checkoutBtn = document.getElementById("pos-checkout-btn");
+  posCheckoutBusy = true;
+  if (checkoutBtn) {
+    checkoutBtn.disabled = true;
+    checkoutBtn.textContent = "กำลังบันทึกและตัดสต็อก...";
+  }
+
+  try {
+    const receiptNo = generatePosReceiptNo();
+    const totalAmount = posCart.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 0), 0);
+    const paymentMethod = document.getElementById("pos-payment-method")?.value || "เงินสด";
+
+    const fallbackProducts = {};
+    posCart.forEach((it) => {
+      const pidStr = String(it.productId);
+      const foundProd = products.find((p) => String(p.id) === pidStr);
+      if (foundProd && !fallbackProducts[pidStr]) {
+        fallbackProducts[pidStr] = { ...foundProd, sizeStock: { ...(foundProd.sizeStock || {}) } };
+      }
+    });
+
+    const itemsPayload = posCart.map((it) => ({
+      productId: it.productId,
+      name: it.name,
+      size: it.size,
+      unitPrice: Number(it.unitPrice || 0),
+      qty: Number(it.qty || 1)
+    }));
+
+    const nowIso = new Date().toISOString();
+    await window.fridayFirebaseDb.createPosOrder({
+      receiptNo,
+      items: itemsPayload,
+      totalAmount,
+      paymentMethod,
+      timestamp: nowIso,
+      fallbackProducts
+    });
+
+    // Reflect stock deduction immediately in local state (Firestore onSnapshot will also confirm)
+    itemsPayload.forEach((it) => {
+      const prod = products.find((p) => String(p.id) === String(it.productId));
+      if (prod?.sizeStock) {
+        prod.sizeStock[it.size] = Math.max(0, Number(prod.sizeStock[it.size] ?? 0) - it.qty);
+      }
+    });
+
+    posCart = [];
+    playPosBeep(true);
+    setPosScanStatus(`ขายสำเร็จ! บันทึกบิล ${receiptNo} และตัดสต็อกเรียบร้อย`, "ok");
+    showToast(`บันทึกบิลหน้าร้าน ${receiptNo} (${formatBaht(totalAmount)}) แล้ว`);
+    renderProducts();
+    renderDashboard();
+    renderPosTab();
+  } catch (err) {
+    console.error("POS checkout transaction error:", err);
+    playPosBeep(false);
+    const msg = err?.message || err?.code || "ไม่สามารถบันทึกการขายได้";
+    setPosScanStatus(msg, "error");
+    showToast(msg);
+  } finally {
+    posCheckoutBusy = false;
+    if (checkoutBtn) {
+      checkoutBtn.textContent = "ยืนยันการขาย";
+      checkoutBtn.disabled = posCart.length === 0;
+    }
+  }
+});
+
+document.getElementById("pos-history-container")?.addEventListener("click", async (e) => {
+  const receiptBtn = e.target.closest("[data-pos-receipt]");
+  if (receiptBtn) {
+    const rNo = receiptBtn.dataset.posReceipt;
+    const ord = findStoredOrder(rNo, rNo);
+    if (ord) {
+      openReceiptModal(ord, "ใบเสร็จรับเงินหน้าร้าน (POS)");
+    } else {
+      showToast("ไม่พบข้อมูลใบเสร็จนี้");
+    }
+    return;
+  }
+
+  const cancelBtn = e.target.closest("[data-pos-cancel]");
+  if (cancelBtn) {
+    if (!isAdminAuthenticated()) {
+      showToast("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบเท่านั้น");
+      return;
+    }
+    const rNo = cancelBtn.dataset.posCancel;
+    if (!confirm(`คุณแน่ใจหรือไม่ที่จะยกเลิกบิลหน้าร้าน "${rNo}" และคืนสต็อกสินค้ากลับเข้าคลัง?`)) {
+      return;
+    }
+    if (!window.fridayFirebaseDb?.cancelPosOrder) {
+      showToast("ระบบ Firestore Transaction ยังไม่พร้อมใช้งาน");
+      return;
+    }
+
+    cancelBtn.disabled = true;
+    const prevLabel = cancelBtn.textContent;
+    cancelBtn.textContent = "กำลังยกเลิก...";
+    try {
+      await window.fridayFirebaseDb.cancelPosOrder(rNo);
+      const localOrd = findStoredOrder(rNo, rNo);
+      if (localOrd) {
+        localOrd.status = "cancelled";
+        if (Array.isArray(localOrd.items)) {
+          localOrd.items.forEach((it) => {
+            const prod = products.find((p) => String(p.id) === String(it.productId));
+            if (prod?.sizeStock && prod.sizeStock[it.size] !== undefined) {
+              prod.sizeStock[it.size] = Number(prod.sizeStock[it.size]) + Number(it.qty || 0);
+            }
+          });
+        }
+        saveOrdersCache(cloudOrders);
+      }
+      renderProducts();
+      renderDashboard();
+      renderPosTab();
+      showToast(`ยกเลิกบิล ${rNo} และคืนสต็อกเข้าคลังเรียบร้อยแล้ว`);
+    } catch (err) {
+      console.error("POS cancel transaction error:", err);
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = prevLabel;
+      showToast(`ยกเลิกบิลไม่สำเร็จ: ${err?.message || err?.code || "Unknown error"}`);
+    }
+  }
 });
 
 // ============================================================================
