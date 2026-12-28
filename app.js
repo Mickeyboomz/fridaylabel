@@ -817,16 +817,6 @@ window.handleFirebaseAuthUser = function handleFirebaseAuthUser(user, meta = {})
     if (meta.fromLoginAction) {
       showToast(`เข้าสู่ระบบ Google (${user.name || user.email}) สำเร็จ!`);
     }
-  } else {
-    const currentHash = window.location.hash.replace("#", "").trim();
-    if (
-      meta.isInitialResolution &&
-      !localStorage.getItem("friday_label_google_dismissed") &&
-      currentHash !== "checkout" &&
-      currentHash !== "dashboard"
-    ) {
-      setTimeout(openGoogleLoginModal, 350);
-    }
   }
   syncGoogleAuthUI();
 };
@@ -2239,7 +2229,7 @@ function buildA6ShippingLabelHtml(order) {
     <div class="a6-label-sheet">
       <div class="a6-label-top">
         <div class="a6-brand">
-          <img src="./assets/logo.png" alt="Friday Label" width="36" height="36" decoding="async" />
+          <img src="./assets/friday-label-logo.png" alt="Friday Label" width="36" height="36" decoding="async" />
           <div>
             <strong>FRIDAY LABEL</strong>
             <span>KIDS FASHION · SIAM PARAGON</span>
@@ -3947,7 +3937,7 @@ function buildEReceiptHtml(order) {
     <div class="e-receipt-sheet">
       <div class="e-receipt-head">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="./assets/logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
+          <img src="./assets/friday-label-logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
           <div>
             <strong style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; letter-spacing: 0.08em; display: block;">FRIDAY LABEL — MAISON ENFANT</strong>
             <span style="font-size: 0.74rem; color: var(--muted);">Siam Paragon · Kids' Planet Zone, 3rd Floor · Bangkok 10330</span>
