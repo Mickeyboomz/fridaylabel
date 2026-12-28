@@ -3937,7 +3937,7 @@ function buildEReceiptHtml(order) {
     <div class="e-receipt-sheet">
       <div class="e-receipt-head">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="./assets/friday-label-logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: 46px; height: 46px; border: 1px solid #EAE6E1;" />
+          <img src="./assets/friday-label-logo.png" alt="Friday Label" width="46" height="46" decoding="async" style="width: auto; height: 46px; max-height: 52px; object-fit: contain; border: none; background: transparent; box-shadow: none; outline: none; padding: 0; display: block;" />
           <div>
             <strong style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; letter-spacing: 0.08em; display: block;">FRIDAY LABEL — MAISON ENFANT</strong>
             <span style="font-size: 0.74rem; color: var(--muted);">Siam Paragon · Kids' Planet Zone, 3rd Floor · Bangkok 10330</span>

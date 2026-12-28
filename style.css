@@ -120,14 +120,26 @@ header {
   gap: 14px;
   text-decoration: none;
   color: var(--ink);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
 }
 
 .brand-logo-img {
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border);
-  object-fit: cover;
+  width: auto;
+  height: 50px;
+  max-height: 52px;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
   image-rendering: -webkit-optimize-contrast;
 }
 
@@ -2339,11 +2351,17 @@ textarea:focus {
 }
 
 .ai-chat-title img {
-  width: 36px;
+  width: auto;
   height: 36px;
-  border-radius: var(--radius-none);
-  border: 1px solid var(--border);
-  object-fit: cover;
+  max-height: 40px;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
 }
 
@@ -2762,9 +2780,17 @@ footer {
 }
 
 .a6-brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-none);
+  width: auto;
+  height: 36px;
+  max-height: 40px;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  object-fit: contain;
+  display: block;
 }
 
 .a6-brand strong {
@@ -3644,8 +3670,9 @@ footer {
     min-width: 0;
   }
   .brand-logo-img {
-    width: 38px;
+    width: auto;
     height: 38px;
+    max-height: 40px;
     flex-shrink: 0;
   }
   .brand-title {

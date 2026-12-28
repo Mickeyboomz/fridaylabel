@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261223-7" />
+  <link rel="stylesheet" href="./style.css?v=20261228-3" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -52,7 +52,7 @@
   <header>
     <div class="nav-container">
       <a href="#home" class="brand-wrap" data-goto-page="home">
-        <img src="./assets/friday-label-logo.png" alt="Friday Label Logo" class="brand-logo-img" width="46" height="46" fetchpriority="high" decoding="async" />
+        <img src="./assets/friday-label-logo.png" alt="Friday Label Logo" class="brand-logo-img" width="50" height="50" fetchpriority="high" decoding="async" />
         <div class="brand-text-group">
           <span class="brand-title">Friday Label</span>
           <span class="brand-sub">MAISON ENFANT · SIAM PARAGON</span>
@@ -662,7 +662,7 @@
       <div class="footer-boutique-grid">
         <div class="footer-boutique-info">
           <div style="display: inline-flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-            <img src="./assets/friday-label-logo.png" alt="Friday Label Logo" width="38" height="38" loading="lazy" decoding="async" style="width: 38px; height: 38px; border: 1px solid var(--border);" />
+            <img src="./assets/friday-label-logo.png" alt="Friday Label Logo" width="42" height="42" loading="lazy" decoding="async" style="width: auto; height: 42px; max-height: 52px; object-fit: contain; border: none; background: transparent; box-shadow: none; outline: none; padding: 0; display: block;" />
             <strong style="font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: 0.1em; font-size: 1.15rem; color: var(--ink);">FRIDAY LABEL — MAISON ENFANT</strong>
           </div>
           <h3 style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.45rem; font-weight: 500; color: var(--ink); margin-bottom: 6px;">ที่ตั้งร้าน Siam Paragon</h3>
@@ -731,7 +731,7 @@ Bangkok 10330, Thailand
   <div class="modal-backdrop" id="google-login-modal">
     <div class="google-modal-card" id="google-login-card">
       <button type="button" class="btn-outline-sm" id="google-modal-close" style="position: absolute; top: 14px; right: 14px; padding: 4px 10px;">&times;</button>
-      <img src="./assets/friday-label-logo.png" alt="Friday Label Logo" width="58" height="58" loading="lazy" decoding="async" style="width: 58px; height: 58px; border-radius: 2px; display: block; margin: 0 auto 10px;" />
+      <img src="./assets/friday-label-logo.png" alt="Friday Label Logo" width="52" height="52" loading="lazy" decoding="async" style="width: auto; height: 52px; max-height: 52px; object-fit: contain; border: none; background: transparent; box-shadow: none; outline: none; padding: 0; display: block; margin: 0 auto 10px;" />
       <div class="google-brand-row">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/><path fill="#34A853" d="M12 21.8c2.75 0 5.06-.91 6.75-2.47l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64C4.57 19.51 8.01 21.8 12 21.8z"/><path fill="#4A90E2" d="M6.3 13.54A5.87 5.87 0 0 1 6 11.7c0-.64.11-1.26.3-1.84V7.22H2.89A9.77 9.77 0 0 0 1.85 11.7c0 1.58.38 3.08 1.04 4.48l3.41-2.64z"/><path fill="#FBBC05" d="M12 5.66c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.61 14.75 1.6 12 1.6 8.01 1.6 4.57 3.89 2.89 7.22l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/></svg>
         <span>Sign in with Google · Firebase Auth</span>
@@ -824,7 +824,7 @@ Bangkok 10330, Thailand
   <div id="barcode-print-root" aria-hidden="true"></div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="./app.js?v=20261228-2" defer></script>
+  <script src="./app.js?v=20261228-3" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -954,8 +954,22 @@ Bangkok 10330, Thailand
       };
     }
 
+    function isEmbeddedInAppBrowser() {
+      const ua = navigator.userAgent || "";
+      return /\b(Line|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|BytedanceWebview|Musical_ly|TikTok)\b/i.test(ua);
+    }
+
     async function signInWithGoogle() {
       setAuthError("");
+      if (isEmbeddedInAppBrowser()) {
+        setAuthError(
+          "เบราว์เซอร์ภายในแอป (เช่น LINE / Instagram / Facebook) บล็อกหน้าต่างล็อกอิน Google กรุณาแตะเมนูมุมขวาและเลือก \"เปิดใน Safari\" หรือ \"เปิดใน Chrome\" เพื่อเข้าสู่ระบบและสั่งซื้อสินค้าต่อครับ"
+        );
+        if (typeof window.openGoogleLoginModal === "function") {
+          window.openGoogleLoginModal();
+        }
+        return;
+      }
       setButtonBusy(true);
       try {
         const result = await signInWithPopup(auth, provider);
@@ -965,22 +979,25 @@ Bangkok 10330, Thailand
         }
       } catch (err) {
         const code = err?.code || "";
+        const rawMsg = String(err?.message || "");
         if (code === "auth/popup-blocked") {
           try {
             await signInWithRedirect(auth, provider);
             return;
           } catch (redirErr) {
-            setAuthError(`ไม่สามารถเปิดหน้าต่างเข้าสู่ระบบได้ (${redirErr?.code || code})`);
+            setAuthError(`เบราว์เซอร์บล็อก Pop-up และไม่สามารถเปลี่ยนหน้าล็อกอินได้ (${redirErr?.code || code}) กรุณาอนุญาต Pop-up หรือเปิดใน Safari / Chrome`);
           }
         } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
           setAuthError("คุณปิดหน้าต่างล็อกอินก่อนเสร็จสิ้น สามารถกดปุ่มด้านบนเพื่อลองใหม่ได้ครับ");
+        } else if (code === "auth/web-storage-unsupported" || rawMsg.includes("disallowed_useragent")) {
+          setAuthError("เบราว์เซอร์นี้ไม่รองรับการล็อกอิน Google (เช่น โหมดไม่ระบุตัวตนที่ปิดคุกกี้ หรือเบราว์เซอร์ในแอป) กรุณาเปิดผ่าน Safari หรือ Chrome ครับ");
         } else if (code === "auth/unauthorized-domain") {
           const host = window.location.hostname || window.location.protocol;
           setAuthError(`โดเมน "${host}" ยังไม่ได้รับอนุญาตใน Firebase Console -> Authentication -> Settings -> Authorized domains`);
         } else if (code === "auth/operation-not-supported-in-this-environment") {
-          setAuthError("เบราว์เซอร์ไม่รองรับ Google Login เมื่อเปิดผ่านไฟล์ในเครื่อง (file://) กรุณาเปิดผ่าน HTTPS (เช่น GitHub Pages) หรือ http://localhost");
+          setAuthError("เบราว์เซอร์ไม่รองรับ Google Login เมื่อเปิดผ่านไฟล์ในเครื่อง (file://) กรุณาเปิดผ่าน HTTPS หรือ http://localhost");
         } else {
-          setAuthError(`เข้าสู่ระบบไม่สำเร็จ: ${err?.message || code}`);
+          setAuthError(`เข้าสู่ระบบไม่สำเร็จ: ${rawMsg || code} (หากเปิดบนมือถือในแอป แนะนำเปิดผ่าน Safari หรือ Chrome)`);
         }
         if (typeof window.openGoogleLoginModal === "function") {
           window.openGoogleLoginModal();
