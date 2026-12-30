@@ -1351,6 +1351,74 @@ function getProductSalePricing(prod, dateKey = getDailySaleDateKey()) {
   };
 }
 
+function getCartItemPricing(cartItem, prod) {
+  if (cartItem && typeof cartItem.unitPrice === "number" && Number.isFinite(cartItem.unitPrice) && cartItem.unitPrice > 0) {
+    const originalPrice =
+      typeof cartItem.originalPrice === "number" && Number.isFinite(cartItem.originalPrice)
+        ? Math.round(cartItem.originalPrice)
+        : Math.round(Number(prod?.price || cartItem.unitPrice));
+    const discountPct = Number(cartItem.dailySaleDiscountPct || 0);
+    const finalPrice = Math.round(cartItem.unitPrice);
+    return {
+      isOnSale: discountPct > 0 && finalPrice < originalPrice,
+      discountPct,
+      originalPrice,
+      finalPrice
+    };
+  }
+  return getProductSalePricing(prod);
+}
+
+function lockLegacyCartItemPrices() {
+  let changed = false;
+  cart.forEach((item) => {
+    if (!item || (typeof item.unitPrice === "number" && Number.isFinite(item.unitPrice) && item.unitPrice > 0)) {
+      return;
+    }
+    const prod = products.find((p) => String(p.id) === String(item.id));
+    if (!prod) return;
+    const pricing = getProductSalePricing(prod);
+    item.unitPrice = pricing.finalPrice;
+    item.originalPrice = pricing.originalPrice;
+    item.dailySaleDiscountPct = pricing.discountPct;
+    item.saleDateKey = pricing.isOnSale ? getDailySaleDateKey() : "";
+    changed = true;
+  });
+  if (changed) saveCart();
+}
+
+let currentDailySaleKey = getDailySaleDateKey();
+let dailySaleCountdownTimerId = null;
+
+function getRemainingDailySaleText(now = new Date()) {
+  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+  const diffSec = Math.max(0, Math.floor((endOfDay.getTime() - now.getTime()) / 1000));
+  const hrs = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+  const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+  const secs = String(diffSec % 60).padStart(2, "0");
+  return `โปรวันนี้จบใน ${hrs}:${mins}:${secs}`;
+}
+
+function updateDailySaleCountdowns() {
+  const now = new Date();
+  const latestKey = getDailySaleDateKey(now);
+  if (latestKey !== currentDailySaleKey) {
+    currentDailySaleKey = latestKey;
+    // Rotate storefront featured items at midnight without mutating locked cart item prices
+    renderProducts();
+  }
+  const timerText = getRemainingDailySaleText(now);
+  document.querySelectorAll("[data-daily-sale-timer]").forEach((el) => {
+    el.textContent = timerText;
+  });
+}
+
+function startDailySaleCountdown() {
+  updateDailySaleCountdowns();
+  if (dailySaleCountdownTimerId) clearInterval(dailySaleCountdownTimerId);
+  dailySaleCountdownTimerId = setInterval(updateDailySaleCountdowns, 1000);
+}
+
 function renderProducts() {
   const listEl = document.getElementById("product-list");
   updateStoreFilterBadges();
@@ -1384,6 +1452,7 @@ function renderProducts() {
     return;
   }
 
+  const timerText = getRemainingDailySaleText();
   listEl.innerHTML = filtered
     .map((item) => {
       const totalStock = (item.sizes || []).reduce((acc, sz) => acc + getSizeStock(item, sz), 0);
@@ -1395,6 +1464,9 @@ function renderProducts() {
       const priceHtml = pricing.isOnSale
         ? `<s class="price-orig-strike">${formatBaht(pricing.originalPrice)}</s><strong class="price-sale-now">${formatBaht(pricing.finalPrice)}</strong>`
         : `<span>${formatBaht(pricing.originalPrice)}</span>`;
+      const timerHtml = pricing.isOnSale
+        ? `<span class="product-sale-timer" data-daily-sale-timer>${escapeHtml(timerText)}</span>`
+        : `<span class="product-sale-timer product-sale-timer-spacer" aria-hidden="true">&nbsp;</span>`;
       return `
         <article class="product-card" data-quickview="${escapeHtml(String(item.id))}" role="button" tabindex="0" aria-label="ดูรายละเอียด ${escapeHtml(item.name)}">
           <div class="product-media">
@@ -1404,6 +1476,7 @@ function renderProducts() {
           <div class="product-minimal-info">
             <h3>${escapeHtml(item.name)}</h3>
             <span class="product-minimal-price">${priceHtml}${totalStock <= 0 ? "<span class=\"price-stock-note\"> · สินค้าหมด</span>" : ""}</span>
+            ${timerHtml}
           </div>
         </article>
       `;
@@ -1462,10 +1535,26 @@ function addToCart(productId, size = "4-5Y") {
     return;
   }
 
+  const pricing = getProductSalePricing(prod);
   if (existing) {
     existing.qty += 1;
+    // Lock unitPrice once if not already set; preserve existing locked price across midnight
+    if (typeof existing.unitPrice !== "number" || !Number.isFinite(existing.unitPrice)) {
+      existing.unitPrice = pricing.finalPrice;
+      existing.originalPrice = pricing.originalPrice;
+      existing.dailySaleDiscountPct = pricing.discountPct;
+      existing.saleDateKey = pricing.isOnSale ? getDailySaleDateKey() : "";
+    }
   } else {
-    cart.push({ id: prod.id, size, qty: 1 });
+    cart.push({
+      id: prod.id,
+      size,
+      qty: 1,
+      unitPrice: pricing.finalPrice,
+      originalPrice: pricing.originalPrice,
+      dailySaleDiscountPct: pricing.discountPct,
+      saleDateKey: pricing.isOnSale ? getDailySaleDateKey() : ""
+    });
   }
   saveCart();
   renderCart();
@@ -1558,8 +1647,8 @@ function getCumulativeMemberTier(user = getGoogleUser()) {
 function calculateTotals() {
   const subtotal = cart.reduce((sum, item) => {
     const prod = products.find((p) => String(p.id) === String(item.id));
-    if (!prod) return sum;
-    const pricing = getProductSalePricing(prod);
+    if (!prod && typeof item.unitPrice !== "number") return sum;
+    const pricing = getCartItemPricing(item, prod);
     return sum + pricing.finalPrice * item.qty;
   }, 0);
 
@@ -1634,7 +1723,7 @@ function renderCart() {
       .map((item) => {
         const prod = products.find((p) => String(p.id) === String(item.id));
         if (!prod) return "";
-        const pricing = getProductSalePricing(prod);
+        const pricing = getCartItemPricing(item, prod);
         const unitPriceHtml = pricing.isOnSale
           ? `<s class="price-orig-strike">${formatBaht(pricing.originalPrice)}</s> <strong class="price-sale-now">${formatBaht(pricing.finalPrice)}</strong>`
           : `${formatBaht(pricing.originalPrice)}`;
@@ -3623,8 +3712,8 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
     const { subtotal, discount, discountPct, memberTier, shipping, total, carrier } = calculateTotals();
     const itemDetails = cart.map((c) => {
       const prod = products.find((p) => String(p.id) === String(c.id));
-      const pricing = prod
-        ? getProductSalePricing(prod)
+      const pricing = prod || typeof c.unitPrice === "number"
+        ? getCartItemPricing(c, prod)
         : { isOnSale: false, discountPct: 0, originalPrice: 0, finalPrice: 0 };
       return {
         id: c.id,
@@ -3878,6 +3967,9 @@ function openProductModal(productId) {
     const qvPriceHtml = qvPricing.isOnSale
       ? `<s class="price-orig-strike">${formatBaht(qvPricing.originalPrice)}</s><strong class="price-sale-now">${formatBaht(qvPricing.finalPrice)}</strong><span class="qv-sale-pill">Daily Featured -${qvPricing.discountPct}%</span>`
       : `${formatBaht(qvPricing.originalPrice)}`;
+    const qvTimerHtml = qvPricing.isOnSale
+      ? `<div class="qv-sale-timer" data-daily-sale-timer>${escapeHtml(getRemainingDailySaleText())}</div>`
+      : "";
     openModal(`
       <div class="qv-shell">
         <div class="qv-topbar">
@@ -3892,6 +3984,7 @@ function openProductModal(productId) {
           <div class="qv-body">
             <h3 class="qv-title">${escapeHtml(p.name)}</h3>
             <div class="qv-price">${qvPriceHtml}</div>
+            ${qvTimerHtml}
             <p class="qv-desc">${escapeHtml(p.desc)}</p>
             <div class="qv-fabric">
               <div><strong>Fabric &amp; Care · เนื้อผ้าและการดูแลรักษา:</strong> ${escapeHtml(p.fabric)}</div>
@@ -5341,8 +5434,10 @@ if (validPages.includes(initialHash)) {
 } else {
   navigateTo("home", null, false);
 }
+lockLegacyCartItemPrices();
 renderProducts();
 renderCart();
+startDailySaleCountdown();
 syncAdminGateUI();
 
 appendChatMessage(
