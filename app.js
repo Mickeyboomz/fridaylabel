@@ -889,6 +889,9 @@ function syncAdminNavVisibility() {
   });
   document.getElementById("mobile-bottom-nav")?.classList.toggle("mobile-nav-4cols", !isAdmin);
   document.querySelector(".portal-grid")?.classList.toggle("single-portal", !isAdmin);
+  if (!isSuper && typeof activeDashTab !== "undefined" && activeDashTab === "logs") {
+    switchDashTab("overview");
+  }
 }
 
 function renderAvatarHtml(user, sizePx = 26) {
@@ -2441,6 +2444,21 @@ async function updateOrderRecord(orderId, updates, opts = {}) {
 
     showToast(`อัปเดตสถานะสำเร็จ: ${firestoreUpdates.status || "อัปเดตข้อมูล"} (${targetOrderId})`);
 
+    const orderDiffParts = [];
+    if (firestoreUpdates.status && firestoreUpdates.status !== existingOrder?.status) {
+      orderDiffParts.push(`สถานะ: ${existingOrder?.status || "-"} → ${firestoreUpdates.status}`);
+    } else if (firestoreUpdates.status) {
+      orderDiffParts.push(`สถานะ: ${firestoreUpdates.status}`);
+    }
+    if (firestoreUpdates.trackingNumber !== undefined) {
+      const prevTrack = String(existingOrder?.trackingNumber || "").trim();
+      const nextTrack = String(firestoreUpdates.trackingNumber || "").trim();
+      if (nextTrack && nextTrack !== prevTrack) {
+        orderDiffParts.push(`เลขพัสดุ: ${prevTrack || "-"} → ${nextTrack}`);
+      }
+    }
+    recordAdminActivity("อัปเดตออเดอร์", targetOrderId, orderDiffParts.join(" · ") || "อัปเดตข้อมูลคำสั่งซื้อ");
+
     // Sync product inventory after order status confirmation so stock errors never block UI
     if (shouldDeduct) {
       adjustOrderStockOnce(existingOrder, "deduct").catch((stockErr) => {
@@ -2525,6 +2543,11 @@ async function deleteOrderRecord(orderId, opts = {}) {
     renderDashboard();
     renderCustomerOrderHistory();
     showToast(`ลบออเดอร์ ${targetOrderId} ออกจากระบบถาวรเรียบร้อยแล้ว`);
+    recordAdminActivity(
+      "ลบออเดอร์",
+      targetOrderId,
+      `ลูกค้า ${existingOrder?.customerName || "-"} · ยอดเดิม ${formatBaht(existingOrder?.totalAmount || 0)} · สถานะเดิม ${existingOrder?.status || "-"}`
+    );
   } catch (err) {
     console.error(err?.code || "unknown", err?.message || err, { targetDocId, targetOrderId });
     const errMsg = err?.message || err?.code || String(err || "Unknown Firestore error");
@@ -3164,7 +3187,111 @@ function renderDashboard() {
   if (activeDashTab === "pos") {
     renderPosTab();
   }
+  if (activeDashTab === "logs" && isSuperAdminAuthenticated()) {
+    renderAdminLogs();
+  }
 }
+
+let adminLogsState = { items: [], error: null };
+
+function recordAdminActivity(action, targetName, details = "") {
+  try {
+    if (!isAdminAuthenticated() || !window.fridayFirebaseDb?.logAdminActivity) return;
+    window.fridayFirebaseDb.logAdminActivity({ action, targetName, details }).catch(() => {});
+  } catch {}
+}
+
+window.handleFirebaseAdminLogsUpdate = function handleFirebaseAdminLogsUpdate(list, meta = {}) {
+  adminLogsState = {
+    items: Array.isArray(list) ? list : [],
+    error: meta?.error || null
+  };
+  if (isSuperAdminAuthenticated() && activeDashTab === "logs") {
+    renderAdminLogs();
+  }
+};
+
+function renderAdminLogs() {
+  const container = document.getElementById("admin-logs-container");
+  const statusEl = document.getElementById("admin-logs-status");
+  if (!container) return;
+
+  if (!isSuperAdminAuthenticated()) {
+    container.innerHTML = "";
+    if (statusEl) {
+      statusEl.style.display = "none";
+      statusEl.textContent = "";
+    }
+    return;
+  }
+
+  if (statusEl) {
+    if (adminLogsState.error) {
+      statusEl.style.display = "block";
+      statusEl.textContent = `ไม่สามารถดึงประวัติการทำงานจาก Firestore ได้ (${adminLogsState.error})`;
+    } else {
+      statusEl.style.display = "none";
+      statusEl.textContent = "";
+    }
+  }
+
+  if (!adminLogsState.items.length) {
+    container.innerHTML = `<p style="font-size:0.86rem;color:var(--muted);padding:16px;background:var(--bg-ivory);border:1px solid var(--border);">ยังไม่มีประวัติการทำงานในระบบ (ทุกการเพิ่ม/แก้ไขสินค้า สต็อก ราคา หมวดหมู่ หรือออเดอร์ของแอดมินจะถูกบันทึกอัตโนมัติ)</p>`;
+    return;
+  }
+
+  const rowsHtml = adminLogsState.items
+    .map((log) => {
+      const dt = log.createdAtMs ? new Date(log.createdAtMs) : new Date();
+      const timeStr = Number.isNaN(dt.getTime())
+        ? "-"
+        : dt.toLocaleString("th-TH", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
+      return `
+        <tr>
+          <td class="audit-col-time">${escapeHtml(timeStr)}</td>
+          <td>
+            <div style="font-weight:500;color:var(--ink-strong);">${escapeHtml(log.adminName || "-")}</div>
+            <div style="font-size:0.75rem;color:var(--muted);">${escapeHtml(log.adminEmail || "-")}</div>
+          </td>
+          <td><span class="audit-action-badge">${escapeHtml(log.action || "-")}</span></td>
+          <td style="font-weight:500;color:var(--ink);">${escapeHtml(log.targetName || "-")}</td>
+          <td style="color:var(--muted);">${escapeHtml(log.details || "-")}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  container.innerHTML = `
+    <div class="pos-history-table-wrap">
+      <table class="pos-history-table audit-log-table" aria-label="ประวัติการทำงานผู้ดูแลระบบ">
+        <thead>
+          <tr>
+            <th>วัน-เวลา</th>
+            <th>ผู้ดำเนินการ</th>
+            <th>การกระทำ</th>
+            <th>รายการเป้าหมาย</th>
+            <th>รายละเอียด</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+document.getElementById("admin-logs-refresh-btn")?.addEventListener("click", () => {
+  if (!isSuperAdminAuthenticated()) return;
+  window.fridayFirebaseDb?.refreshAdminLogs?.();
+  renderAdminLogs();
+  showToast("กำลังซิงค์ประวัติการทำงานล่าสุด...");
+});
 
 function renderAdminManager() {
   const sectionEl = document.getElementById("admin-management-section");
@@ -3278,6 +3405,7 @@ let activeDashTab = "overview";
 function switchDashTab(tabName) {
   if (tabName === "inventory") activeDashTab = "inventory";
   else if (tabName === "pos") activeDashTab = "pos";
+  else if (tabName === "logs" && isSuperAdminAuthenticated()) activeDashTab = "logs";
   else activeDashTab = "overview";
 
   document.querySelectorAll("[data-dash-tab]").forEach((b) => {
@@ -3286,9 +3414,11 @@ function switchDashTab(tabName) {
   const ov = document.getElementById("dash-panel-overview");
   const inv = document.getElementById("dash-panel-inventory");
   const pos = document.getElementById("dash-panel-pos");
+  const logs = document.getElementById("dash-panel-logs");
   if (ov) ov.style.display = activeDashTab === "overview" ? "block" : "none";
   if (inv) inv.style.display = activeDashTab === "inventory" ? "block" : "none";
   if (pos) pos.style.display = activeDashTab === "pos" ? "block" : "none";
+  if (logs) logs.style.display = activeDashTab === "logs" && isSuperAdminAuthenticated() ? "block" : "none";
 
   if (activeDashTab !== "pos") {
     stopPosCameraScanner();
@@ -3300,6 +3430,9 @@ function switchDashTab(tabName) {
     if (window.innerWidth > 860) {
       setTimeout(() => document.getElementById("pos-barcode-input")?.focus(), 40);
     }
+  } else if (activeDashTab === "logs" && isSuperAdminAuthenticated()) {
+    window.fridayFirebaseDb?.refreshAdminLogs?.();
+    renderAdminLogs();
   }
 }
 
@@ -3315,7 +3448,7 @@ document.addEventListener("click", (e) => {
   }
 });
 
-async function persistProductRecord(prodRecord, toastMsg = "บันทึกข้อมูลสินค้าลง Firestore แล้ว") {
+async function persistProductRecord(prodRecord, toastMsg = "บันทึกข้อมูลสินค้าลง Firestore แล้ว", auditMeta = null) {
   const normalized = normalizeProductRecord(prodRecord);
   const idx = products.findIndex((p) => String(p.id) === String(normalized.id));
   if (idx >= 0) {
@@ -3330,6 +3463,9 @@ async function persistProductRecord(prodRecord, toastMsg = "บันทึก�
   if (window.fridayFirebaseDb?.saveProduct) {
     try {
       await window.fridayFirebaseDb.saveProduct(normalized);
+      if (auditMeta && auditMeta.action) {
+        recordAdminActivity(auditMeta.action, auditMeta.targetName || normalized.name, auditMeta.details || "");
+      }
       showToast(toastMsg);
     } catch (err) {
       console.warn("Firestore saveProduct error:", err?.code || err?.message);
@@ -3650,6 +3786,7 @@ function openProductEditorModal(productId = null) {
       updateStoreFilterBadges();
       closeNewCatBox();
       showToast(`เพิ่มหมวดหมู่ "${savedEntry.label}" ลง Firestore แล้ว`);
+      recordAdminActivity("เพิ่มหมวดหมู่", savedEntry.label, `slug: ${savedEntry.slug}`);
     } catch (err) {
       console.error("Save category error:", err?.code || err?.message, err);
       if (peNewCatStatusEl) {
@@ -3809,6 +3946,7 @@ function openProductEditorModal(productId = null) {
       renderDashboard();
       closeModal();
       showToast(`ลบสินค้า "${targetName}" ออกจากระบบแล้ว`);
+      recordAdminActivity("ลบสินค้า", targetName, `รหัส #${existing.id} · ราคาเดิม ${formatBaht(existing.price)}`);
     } catch (err) {
       console.error("Delete product error:", err?.code || err?.message, err);
       if (delBtn) {
@@ -3850,9 +3988,44 @@ function openProductEditorModal(productId = null) {
       isActive: existing ? existing.isActive !== false : true
     };
     closeModal();
+    let prodAuditMeta;
+    if (!existing) {
+      prodAuditMeta = {
+        action: "เพิ่มสินค้า",
+        targetName: updated.name,
+        details: `หมวด ${updated.kindLabel || updated.kind} · ราคา ${formatBaht(updated.price)} · รหัส #${updated.id}`
+      };
+    } else {
+      const diffs = [];
+      if (Number(existing.price) !== Number(updated.price)) {
+        diffs.push(`ราคา ${formatBaht(existing.price)} → ${formatBaht(updated.price)}`);
+      }
+      if (existing.name !== updated.name) {
+        diffs.push(`ชื่อ ${existing.name} → ${updated.name}`);
+      }
+      if (existing.kind !== updated.kind) {
+        diffs.push(`หมวด ${existing.kindLabel || existing.kind} → ${updated.kindLabel || updated.kind}`);
+      }
+      if (existing.category !== updated.category) {
+        diffs.push(`กลุ่ม ${existing.category} → ${updated.category}`);
+      }
+      if ((existing.sizes || []).join(",") !== (updated.sizes || []).join(",")) {
+        diffs.push(`ปรับรายการไซซ์ (${updated.sizes.join(", ")})`);
+      }
+      if ((existing.fabric || "") !== (updated.fabric || "")) {
+        diffs.push("แก้รายละเอียดเนื้อผ้า");
+      }
+      const onlyPriceChanged = diffs.length === 1 && Number(existing.price) !== Number(updated.price);
+      prodAuditMeta = {
+        action: onlyPriceChanged ? "แก้ราคา" : "แก้ไขข้อมูลสินค้า",
+        targetName: updated.name,
+        details: diffs.length > 0 ? diffs.join(" · ") : `บันทึกข้อมูลสินค้า #${updated.id}`
+      };
+    }
     await persistProductRecord(
       updated,
-      existing ? `อัปเดตสินค้า "${updated.name}" ลง Firestore แล้ว` : `เพิ่มสินค้าใหม่ "${updated.name}" ลง Firestore แล้ว`
+      existing ? `อัปเดตสินค้า "${updated.name}" ลง Firestore แล้ว` : `เพิ่มสินค้าใหม่ "${updated.name}" ลง Firestore แล้ว`,
+      prodAuditMeta
     );
   });
 }
@@ -3879,7 +4052,12 @@ document.getElementById("admin-inventory-list")?.addEventListener("click", async
     const nextActive = prod.isActive === false;
     await persistProductRecord(
       { ...prod, isActive: nextActive },
-      nextActive ? `เปิดการขาย "${prod.name}" แล้ว` : `ปิดการขาย "${prod.name}" ชั่วคราวแล้ว`
+      nextActive ? `เปิดการขาย "${prod.name}" แล้ว` : `ปิดการขาย "${prod.name}" ชั่วคราวแล้ว`,
+      {
+        action: "เปิด/ปิดการขาย",
+        targetName: prod.name,
+        details: `${prod.isActive === false ? "ปิดการขาย" : "เปิดขายอยู่"} → ${nextActive ? "เปิดขายอยู่" : "ปิดการขาย"}`
+      }
     );
     return;
   }
@@ -3907,9 +4085,38 @@ document.getElementById("admin-inventory-list")?.addEventListener("click", async
     document.querySelectorAll(`[data-inv-size-pid="${CSS.escape(String(pid))}"]`).forEach((inp) => {
       nextStock[inp.dataset.invSize] = Math.max(0, Number(inp.value || 0));
     });
+    const stockDiffs = [];
+    Object.keys(nextStock).forEach((sz) => {
+      const beforeQty = getSizeStock(prod, sz);
+      const afterQty = Number(nextStock[sz] ?? 0);
+      if (beforeQty !== afterQty) {
+        stockDiffs.push(`${sz}: ${beforeQty} → ${afterQty}`);
+      }
+    });
+    const priceChanged = Number(prod.price) !== nextPrice;
+    const invAction =
+      priceChanged && stockDiffs.length > 0
+        ? "แก้สต็อก & ราคา"
+        : priceChanged
+        ? "แก้ราคา"
+        : stockDiffs.length > 0
+        ? "แก้สต็อก"
+        : "อัปเดตสต็อก & ราคา";
+    const invDetailsParts = [];
+    if (priceChanged) {
+      invDetailsParts.push(`ราคา ${formatBaht(prod.price)} → ${formatBaht(nextPrice)}`);
+    }
+    if (stockDiffs.length > 0) {
+      invDetailsParts.push(`สต็อก ${stockDiffs.join(", ")}`);
+    }
     await persistProductRecord(
       { ...prod, price: nextPrice, sizeStock: nextStock },
-      `บันทึกสต็อกและราคา "${prod.name}" ลง Firestore แล้ว`
+      `บันทึกสต็อกและราคา "${prod.name}" ลง Firestore แล้ว`,
+      {
+        action: invAction,
+        targetName: prod.name,
+        details: invDetailsParts.join(" · ") || "บันทึกค่าเดิม"
+      }
     );
   }
 });

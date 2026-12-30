@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261230-8" />
+  <link rel="stylesheet" href="./style.css?v=20261230-9" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -478,6 +478,7 @@
             <button type="button" class="dash-tab-btn active" data-dash-tab="overview">ภาพรวม &amp; คลังสลิป</button>
             <button type="button" class="dash-tab-btn" data-dash-tab="inventory">จัดการสินค้า &amp; สต็อก <span class="inv-low-badge" id="dash-low-badge" style="display:none;">0</span></button>
             <button type="button" class="dash-tab-btn" data-dash-tab="pos">POS หน้าร้าน</button>
+            <button type="button" class="dash-tab-btn super-admin-only" id="dash-tab-btn-logs" data-dash-tab="logs" style="display: none;">ประวัติการทำงาน (Activity Log)</button>
           </div>
 
           <!-- Dash Tab 1: Overview & Slip Explorer -->
@@ -543,7 +544,6 @@
                 <p style="font-size: 0.82rem; color: var(--muted);">เพิ่มสินค้าใหม่ แก้ไขราคา ปิดการขายชั่วคราว และปรับจำนวนสต็อกรายไซส์ได้ทันที (เตือนอัตโนมัติเมื่อเหลือ ≤ 2 ชิ้น)</p>
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button type="button" class="btn-outline-sm" id="inv-seed-cloud-btn">ซิงค์แค็ตตาล็อกขึ้น Firestore</button>
                 <button type="button" class="btn-primary" id="inv-add-product-btn" style="padding: 9px 16px; font-size: 0.86rem;">+ เพิ่มสินค้าใหม่</button>
               </div>
             </div>
@@ -655,6 +655,20 @@
               </div>
               <div id="pos-history-container"></div>
             </div>
+          </div>
+
+          <!-- Dash Tab 4: Super Admin Only Activity / Audit Log (propolovexyz@gmail.com only) -->
+          <div id="dash-panel-logs" class="dash-tab-panel" style="display: none;">
+            <div class="inv-toolbar">
+              <div>
+                <span class="section-kicker">Super Admin Only · Read-Only Audit Trail</span>
+                <h3 style="font-size: 1.1rem; color: var(--ink-strong); margin-top: 4px;">ประวัติการทำงาน (Activity Log · ล่าสุด 50 รายการ)</h3>
+                <p style="font-size: 0.82rem; color: var(--muted);">บันทึกทุกการเพิ่ม/แก้ไขสินค้า สต็อก ราคา หมวดหมู่ และออเดอร์จากผู้ดูแลระบบทั้งหมด (ดูได้เฉพาะ propolovexyz@gmail.com แบบอ่านอย่างเดียว)</p>
+              </div>
+              <button type="button" class="btn-outline-sm" id="admin-logs-refresh-btn">รีเฟรช Log</button>
+            </div>
+            <div id="admin-logs-status" class="admin-logs-status" style="display: none;"></div>
+            <div id="admin-logs-container" style="margin-top: 14px;"></div>
           </div>
         </div>
       </div>
@@ -829,7 +843,7 @@ Bangkok 10330, Thailand
   <div id="barcode-print-root" aria-hidden="true"></div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="./app.js?v=20261230-9" defer></script>
+  <script src="./app.js?v=20261230-10" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -847,6 +861,7 @@ Bangkok 10330, Thailand
       initializeFirestore,
       collection,
       doc,
+      addDoc,
       setDoc,
       updateDoc,
       deleteDoc,
@@ -894,7 +909,9 @@ Bangkok 10330, Thailand
     let sheetsSettingsUnsubscribe = null;
     let siteMetricsUnsubscribe = null;
     let adminSettingsUnsubscribe = null;
+    let adminLogsUnsubscribe = null;
     let adminEmailsList = [ADMIN_OWNER_EMAIL];
+    let adminLogsList = [];
     let adminSettingsResolved = false;
     let latestCloudProducts = [];
     let deletedDefaultProductIds = [];
@@ -1920,6 +1937,89 @@ Bangkok 10330, Thailand
       }
     }
 
+    function subscribeAdminLogs({ force = false } = {}) {
+      if (!isSuperAdminEmail(auth.currentUser)) {
+        unsubscribeAdminLogs();
+        return;
+      }
+      if (adminLogsUnsubscribe && !force) return;
+      unsubscribeAdminLogs();
+      try {
+        const logsQuery = query(collection(db, "admin_logs"), orderBy("createdAt", "desc"), limit(50));
+        adminLogsUnsubscribe = onSnapshot(
+          logsQuery,
+          (snapshot) => {
+            const items = [];
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data() || {};
+              items.push({
+                id: docSnap.id,
+                action: String(data.action || ""),
+                targetName: String(data.targetName || ""),
+                details: String(data.details || ""),
+                adminUid: String(data.adminUid || ""),
+                adminEmail: String(data.adminEmail || ""),
+                adminName: String(data.adminName || ""),
+                createdAtMs:
+                  typeof data.createdAt?.toMillis === "function"
+                    ? data.createdAt.toMillis()
+                    : data.createdAtIso
+                    ? Date.parse(data.createdAtIso) || Date.now()
+                    : Date.now(),
+                createdAtIso: data.createdAtIso || ""
+              });
+            });
+            adminLogsList = items;
+            if (typeof window.handleFirebaseAdminLogsUpdate === "function") {
+              window.handleFirebaseAdminLogsUpdate([...adminLogsList], { error: null });
+            }
+          },
+          (err) => {
+            console.error("admin_logs listener:", err?.code || "unknown", err?.message || err);
+            if (typeof window.handleFirebaseAdminLogsUpdate === "function") {
+              window.handleFirebaseAdminLogsUpdate([...adminLogsList], {
+                error: err?.message || err?.code || "ไม่สามารถดึงประวัติการทำงานได้"
+              });
+            }
+          }
+        );
+      } catch (err) {
+        console.error("admin_logs subscribe error:", err?.code || "unknown", err?.message || err);
+      }
+    }
+
+    function unsubscribeAdminLogs() {
+      if (adminLogsUnsubscribe) {
+        adminLogsUnsubscribe();
+        adminLogsUnsubscribe = null;
+      }
+      adminLogsList = [];
+      if (typeof window.handleFirebaseAdminLogsUpdate === "function") {
+        window.handleFirebaseAdminLogsUpdate([], { error: null });
+      }
+    }
+
+    async function writeAdminLogToFirestore(entry = {}) {
+      try {
+        const user = auth.currentUser;
+        if (!user) return;
+        const cleanAction = String(entry.action || "").trim();
+        if (!cleanAction) return;
+        await addDoc(collection(db, "admin_logs"), {
+          action: cleanAction,
+          targetName: String(entry.targetName || "").trim(),
+          details: String(entry.details || "").trim(),
+          adminUid: String(user.uid || ""),
+          adminEmail: normalizeEmail(user.email),
+          adminName: String(user.displayName || user.email || "Admin"),
+          createdAtIso: new Date().toISOString(),
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.warn("admin_logs write notice:", err?.code || err?.message);
+      }
+    }
+
     function subscribeAdminSettings() {
       if (adminSettingsUnsubscribe) return;
       const adminsRef = doc(db, "settings", "admins");
@@ -2122,6 +2222,8 @@ Bangkok 10330, Thailand
       cancelPosOrder: cancelPosOrderTransaction,
       saveCategory: saveCategoryToFirestore,
       getCategories: () => [...categoriesList],
+      logAdminActivity: writeAdminLogToFirestore,
+      refreshAdminLogs: () => subscribeAdminLogs({ force: true }),
       getSheetsWebhookUrl: getSheetsWebhookUrlFromFirestore,
       saveSheetsWebhookUrl: saveSheetsWebhookUrlToFirestore
     };
@@ -2200,6 +2302,11 @@ Bangkok 10330, Thailand
         fetchAdminOrdersOnce("auth-ready");
       } else {
         unsubscribeAdminOrders();
+      }
+      if (isSuperAdminEmail(user)) {
+        subscribeAdminLogs();
+      } else {
+        unsubscribeAdminLogs();
       }
       if (typeof window.handleFirebaseAuthUser === "function") {
         window.handleFirebaseAuthUser(mapped, { isInitialResolution: !initialAuthResolved });

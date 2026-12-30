@@ -3589,6 +3589,34 @@ footer {
   border-bottom: 1px solid var(--border);
 }
 
+.admin-logs-status {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--dusty-rose);
+  background: var(--dusty-rose-soft);
+  color: var(--dusty-rose-text);
+  font-size: 0.82rem;
+}
+
+.audit-log-table .audit-col-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.audit-action-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  background: var(--slate-blue-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--slate-blue);
+  white-space: nowrap;
+}
+
 .dash-tab-btn {
   display: inline-flex;
   align-items: center;
