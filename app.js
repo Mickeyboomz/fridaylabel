@@ -459,21 +459,154 @@ function getLowStockAlerts(threshold = 2) {
   return alerts;
 }
 
+const DEFAULT_PRODUCT_CATEGORIES = [
+  { id: "set", slug: "set", label: "ชุดเซต & สูท", kindLabel: "ชุดเซต", builtin: true },
+  { id: "single", slug: "single", label: "เสื้อ & เดรสเดี่ยว", kindLabel: "ตัวเดียว", builtin: true },
+  { id: "accessory", slug: "accessory", label: "แว่นตา · หมวก · ถุงเท้า", kindLabel: "แอคเซสซอรี", builtin: true }
+];
+const FL_CATEGORIES_CACHE_KEY = "fl_categories_cache";
+
+function loadProductCategoriesCache() {
+  try {
+    const raw = localStorage.getItem(FL_CATEGORIES_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveProductCategoriesCache(list) {
+  try {
+    localStorage.setItem(FL_CATEGORIES_CACHE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+  } catch {}
+}
+
+function generateCategorySlug(rawSlug, rawLabel, usedSlugs = []) {
+  const taken = new Set((usedSlugs || []).map((s) => String(s || "").toLowerCase()));
+  let base = String(rawSlug || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!base) {
+    base = String(rawLabel || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  if (!base) {
+    let h = 2166136261 >>> 0;
+    const txt = String(rawLabel || "").trim();
+    for (let i = 0; i < txt.length; i += 1) {
+      h ^= txt.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    base = `cat-${(h >>> 0).toString(36)}`;
+  }
+  let candidate = base;
+  let suffix = 2;
+  while (taken.has(candidate.toLowerCase())) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+function mergeProductCategories(rawList) {
+  const bySlug = new Map();
+  DEFAULT_PRODUCT_CATEGORIES.forEach((d) => bySlug.set(d.slug, { ...d }));
+  if (Array.isArray(rawList)) {
+    rawList.forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const label = String(item.label || "").trim();
+      const slug = String(item.slug || item.id || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      if (!slug || !label) return;
+      if (bySlug.has(slug)) {
+        const builtin = bySlug.get(slug);
+        bySlug.set(slug, {
+          ...builtin,
+          label,
+          kindLabel: String(item.kindLabel || label)
+        });
+      } else {
+        bySlug.set(slug, {
+          id: slug,
+          slug,
+          label,
+          kindLabel: String(item.kindLabel || label),
+          builtin: false
+        });
+      }
+    });
+  }
+  return Array.from(bySlug.values());
+}
+
+let productCategories = mergeProductCategories(loadProductCategoriesCache());
+
+function getProductKindDisplayLabel(kindSlug) {
+  const clean = String(kindSlug || "").trim();
+  const matched = productCategories.find((c) => c.slug === clean || c.id === clean);
+  if (matched) return matched.kindLabel || matched.label;
+  return clean || "ชุดเซต";
+}
+
+function renderProductKindSelectOptions(selectedSlug = "set") {
+  const activeSlug = String(selectedSlug || "set").trim() || "set";
+  const hasMatch = productCategories.some((c) => c.slug === activeSlug);
+  const items = hasMatch
+    ? productCategories
+    : [...productCategories, { id: activeSlug, slug: activeSlug, label: activeSlug, kindLabel: activeSlug, builtin: false }];
+  return items
+    .map((c) => {
+      const sel = c.slug === activeSlug ? "selected" : "";
+      return `<option value="${escapeHtml(c.slug)}" ${sel}>${escapeHtml(c.label)} (${escapeHtml(c.slug)})</option>`;
+    })
+    .join("");
+}
+
+window.handleFirebaseCategoriesUpdate = function handleFirebaseCategoriesUpdate(cloudList) {
+  productCategories = mergeProductCategories(cloudList);
+  saveProductCategoriesCache(productCategories);
+  updateStoreFilterBadges();
+  const kindSelectEl = document.getElementById("pe-kind");
+  if (kindSelectEl) {
+    const prevVal = kindSelectEl.value || "set";
+    kindSelectEl.innerHTML = renderProductKindSelectOptions(prevVal);
+  }
+  renderProducts();
+  if (isAdminAuthenticated()) {
+    renderAdminInventory();
+  }
+};
+
 function updateStoreFilterBadges() {
   const active = products.filter((p) => p.isActive !== false);
-  const map = {
-    all: `ทั้งหมด (${active.length})`,
-    wedding: `ชุดงานแต่ง (${active.filter((p) => Boolean(p.isWedding)).length})`,
-    boys: `เด็กผู้ชาย (${active.filter((p) => p.category === "boys").length})`,
-    girls: `เด็กผู้หญิง (${active.filter((p) => p.category === "girls").length})`,
-    set: `ชุดเซต & สูท (${active.filter((p) => p.kind === "set").length})`,
-    single: `เสื้อ & เดรสเดี่ยว (${active.filter((p) => p.kind === "single").length})`,
-    accessory: `แว่นตา · หมวก · ถุงเท้า (${active.filter((p) => p.kind === "accessory").length})`
-  };
-  Object.entries(map).forEach(([key, label]) => {
-    const btn = document.querySelector(`.filter-btn[data-filter="${key}"]`);
-    if (btn) btn.textContent = label;
-  });
+  const bar = document.getElementById("store-filter-bar") || document.querySelector(".filter-bar");
+  const filterItems = [
+    { key: "all", label: "ทั้งหมด", count: active.length },
+    { key: "wedding", label: "ชุดงานแต่ง", count: active.filter((p) => Boolean(p.isWedding)).length },
+    { key: "boys", label: "เด็กผู้ชาย", count: active.filter((p) => p.category === "boys").length },
+    { key: "girls", label: "เด็กผู้หญิง", count: active.filter((p) => p.category === "girls").length },
+    ...productCategories.map((c) => ({
+      key: c.slug,
+      label: c.label,
+      count: active.filter((p) => p.kind === c.slug).length
+    }))
+  ];
+  if (!bar) return;
+  bar.innerHTML = filterItems
+    .map((item) => {
+      const isActive = activeFilter === item.key ? "active" : "";
+      return `<button type="button" class="filter-btn ${isActive}" data-filter="${escapeHtml(item.key)}">${escapeHtml(item.label)} (${item.count})</button>`;
+    })
+    .join("");
 }
 
 const sizeGuideRows = [
@@ -1505,13 +1638,13 @@ document.getElementById("product-list").addEventListener("keydown", (e) => {
   }
 });
 
-document.querySelectorAll(".filter-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    activeFilter = btn.dataset.filter;
-    renderProducts();
-  });
+const storeFilterBarEl = document.getElementById("store-filter-bar") || document.querySelector(".filter-bar");
+storeFilterBarEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".filter-btn");
+  if (!btn) return;
+  activeFilter = btn.dataset.filter || "all";
+  updateStoreFilterBadges();
+  renderProducts();
 });
 
 document.getElementById("store-search").addEventListener("input", (e) => {
@@ -3364,12 +3497,23 @@ function openProductEditorModal(productId = null) {
           </select>
         </div>
         <div class="form-group">
-          <label for="pe-kind">ประเภท *</label>
+          <div class="pe-label-action-row">
+            <label for="pe-kind">ประเภท *</label>
+            <button type="button" class="pe-inline-add-btn" id="pe-add-category-btn">+ เพิ่มหมวดหมู่</button>
+          </div>
           <select id="pe-kind">
-            <option value="set" ${existing?.kind === "set" ? "selected" : ""}>ชุดเซต &amp; สูท (set)</option>
-            <option value="single" ${existing?.kind === "single" ? "selected" : ""}>เสื้อ &amp; เดรสเดี่ยว (single)</option>
-            <option value="accessory" ${existing?.kind === "accessory" ? "selected" : ""}>แว่น / หมวก / ถุงเท้า (accessory)</option>
+            ${renderProductKindSelectOptions(existing?.kind || "set")}
           </select>
+          <div id="pe-new-cat-box" class="pe-new-cat-box" style="display: none;">
+            <label for="pe-new-cat-label" style="font-size: 0.78rem; color: var(--ink); font-weight: 500;">สร้างหมวดหมู่สินค้าใหม่ลง Firestore</label>
+            <input type="text" id="pe-new-cat-label" placeholder="ชื่อหมวดหมู่ เช่น ชุดว่ายน้ำ" />
+            <input type="text" id="pe-new-cat-slug" placeholder="Slug / Key (ไม่บังคับ เช่น swimwear)" />
+            <div id="pe-new-cat-status" class="pe-new-cat-status"></div>
+            <div class="pe-new-cat-actions">
+              <button type="button" class="btn-outline-sm" id="pe-cancel-cat-btn">ยกเลิก</button>
+              <button type="button" class="btn-sm" id="pe-save-cat-btn">บันทึกหมวดหมู่</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="address-grid-2">
@@ -3435,6 +3579,101 @@ function openProductEditorModal(productId = null) {
   const pePreviewWrap = document.getElementById("pe-preview-wrap");
   const pePreviewImg = document.getElementById("pe-image-preview");
   const peSubmitBtn = document.getElementById("pe-submit-btn");
+
+  const peKindSelectEl = document.getElementById("pe-kind");
+  const peAddCatBtn = document.getElementById("pe-add-category-btn");
+  const peNewCatBox = document.getElementById("pe-new-cat-box");
+  const peNewCatLabelEl = document.getElementById("pe-new-cat-label");
+  const peNewCatSlugEl = document.getElementById("pe-new-cat-slug");
+  const peNewCatStatusEl = document.getElementById("pe-new-cat-status");
+  const peSaveCatBtn = document.getElementById("pe-save-cat-btn");
+  const peCancelCatBtn = document.getElementById("pe-cancel-cat-btn");
+
+  const closeNewCatBox = () => {
+    if (peNewCatBox) peNewCatBox.style.display = "none";
+    if (peNewCatLabelEl) peNewCatLabelEl.value = "";
+    if (peNewCatSlugEl) peNewCatSlugEl.value = "";
+    if (peNewCatStatusEl) {
+      peNewCatStatusEl.textContent = "";
+      peNewCatStatusEl.classList.remove("is-error");
+    }
+  };
+
+  peAddCatBtn?.addEventListener("click", () => {
+    if (!peNewCatBox) return;
+    const isHidden = peNewCatBox.style.display === "none";
+    if (isHidden) {
+      peNewCatBox.style.display = "flex";
+      peNewCatLabelEl?.focus();
+    } else {
+      closeNewCatBox();
+    }
+  });
+
+  peCancelCatBtn?.addEventListener("click", closeNewCatBox);
+
+  const handleSaveNewCategory = async () => {
+    const rawLabel = (peNewCatLabelEl?.value || "").trim();
+    const rawSlug = (peNewCatSlugEl?.value || "").trim();
+    if (!rawLabel) {
+      if (peNewCatStatusEl) {
+        peNewCatStatusEl.textContent = "กรุณากรอกชื่อหมวดหมู่ก่อนบันทึก";
+        peNewCatStatusEl.classList.add("is-error");
+      }
+      peNewCatLabelEl?.focus();
+      return;
+    }
+
+    if (peSaveCatBtn) {
+      peSaveCatBtn.disabled = true;
+      peSaveCatBtn.textContent = "กำลังบันทึก...";
+    }
+    if (peNewCatStatusEl) {
+      peNewCatStatusEl.classList.remove("is-error");
+      peNewCatStatusEl.textContent = "";
+    }
+
+    try {
+      let savedEntry;
+      if (window.fridayFirebaseDb?.saveCategory) {
+        savedEntry = await window.fridayFirebaseDb.saveCategory({ label: rawLabel, slug: rawSlug });
+      } else {
+        const cleanSlug = generateCategorySlug(rawSlug, rawLabel, productCategories.map((c) => c.slug));
+        savedEntry = { id: cleanSlug, slug: cleanSlug, label: rawLabel, kindLabel: rawLabel, builtin: false };
+      }
+      productCategories = mergeProductCategories([...productCategories, savedEntry]);
+      saveProductCategoriesCache(productCategories);
+      if (peKindSelectEl) {
+        peKindSelectEl.innerHTML = renderProductKindSelectOptions(savedEntry.slug);
+        peKindSelectEl.value = savedEntry.slug;
+      }
+      updateStoreFilterBadges();
+      closeNewCatBox();
+      showToast(`เพิ่มหมวดหมู่ "${savedEntry.label}" ลง Firestore แล้ว`);
+    } catch (err) {
+      console.error("Save category error:", err?.code || err?.message, err);
+      if (peNewCatStatusEl) {
+        peNewCatStatusEl.textContent = err?.message || "ไม่สามารถบันทึกหมวดหมู่ได้";
+        peNewCatStatusEl.classList.add("is-error");
+      }
+      showToast(err?.message || "เพิ่มหมวดหมู่ไม่สำเร็จ");
+    } finally {
+      if (peSaveCatBtn) {
+        peSaveCatBtn.disabled = false;
+        peSaveCatBtn.textContent = "บันทึกหมวดหมู่";
+      }
+    }
+  };
+
+  peSaveCatBtn?.addEventListener("click", handleSaveNewCategory);
+  [peNewCatLabelEl, peNewCatSlugEl].forEach((inp) => {
+    inp?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        handleSaveNewCategory();
+      }
+    });
+  });
 
   const updatePreviewImage = (srcVal) => {
     if (!pePreviewImg || !pePreviewWrap) return;
@@ -3586,7 +3825,6 @@ function openProductEditorModal(productId = null) {
     const cat = document.getElementById("pe-category").value;
     const kind = document.getElementById("pe-kind").value;
     const labelMap = { boys: "เด็กผู้ชาย · Boys", girls: "เด็กผู้หญิง · Girls", unisex: "Unisex · ชาย/หญิง" };
-    const kindLabelMap = { set: "ชุดเซต", single: "ตัวเดียว", accessory: "แอคเซสซอรี" };
     const parsedSizes = document
       .getElementById("pe-sizes")
       .value.split(",")
@@ -3600,7 +3838,7 @@ function openProductEditorModal(productId = null) {
       kind,
       isWedding: document.getElementById("pe-wedding").value === "true",
       label: labelMap[cat] || "Unisex",
-      kindLabel: kindLabelMap[kind] || kind,
+      kindLabel: getProductKindDisplayLabel(kind),
       price: Number(document.getElementById("pe-price").value || 0),
       sizes: parsedSizes.length > 0 ? parsedSizes : ["Free Size"],
       fabric: document.getElementById("pe-fabric").value.trim(),

@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261230-7" />
+  <link rel="stylesheet" href="./style.css?v=20261230-8" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -131,7 +131,7 @@
         </div>
 
         <div class="store-toolbar">
-          <div class="filter-bar">
+          <div class="filter-bar" id="store-filter-bar">
             <button type="button" class="filter-btn active" data-filter="all">ทั้งหมด (18)</button>
             <button type="button" class="filter-btn" data-filter="wedding">ชุดงานแต่ง (6)</button>
             <button type="button" class="filter-btn" data-filter="boys">เด็กผู้ชาย (8)</button>
@@ -829,7 +829,7 @@ Bangkok 10330, Thailand
   <div id="barcode-print-root" aria-hidden="true"></div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="./app.js?v=20261230-8" defer></script>
+  <script src="./app.js?v=20261230-9" defer></script>
 
   <!-- Firebase Authentication & Firestore Cloud Backend (CDN Modular SDK v10+) -->
   <script type="module">
@@ -890,6 +890,7 @@ Bangkok 10330, Thailand
     let customerOrdersUnsubscribe = null;
     let productsUnsubscribe = null;
     let catalogSettingsUnsubscribe = null;
+    let categoriesSettingsUnsubscribe = null;
     let sheetsSettingsUnsubscribe = null;
     let siteMetricsUnsubscribe = null;
     let adminSettingsUnsubscribe = null;
@@ -897,6 +898,7 @@ Bangkok 10330, Thailand
     let adminSettingsResolved = false;
     let latestCloudProducts = [];
     let deletedDefaultProductIds = [];
+    let categoriesList = [];
     let sheetsWebhookUrl = DEFAULT_SHEETS_WEBHOOK_URL;
 
     function normalizeEmail(email) {
@@ -1431,6 +1433,156 @@ Bangkok 10330, Thailand
           deletedDefaultIds: [...deletedDefaultProductIds]
         });
       }
+    }
+
+    const DEFAULT_PRODUCT_KINDS = [
+      { id: "set", slug: "set", label: "ชุดเซต & สูท", kindLabel: "ชุดเซต", builtin: true },
+      { id: "single", slug: "single", label: "เสื้อ & เดรสเดี่ยว", kindLabel: "ตัวเดียว", builtin: true },
+      { id: "accessory", slug: "accessory", label: "แว่นตา · หมวก · ถุงเท้า", kindLabel: "แอคเซสซอรี", builtin: true }
+    ];
+
+    function buildCategorySlug(rawSlug, rawLabel, usedSlugs = []) {
+      const taken = new Set((usedSlugs || []).map((s) => String(s || "").toLowerCase()));
+      let base = String(rawSlug || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      if (!base) {
+        base = String(rawLabel || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+      }
+      if (!base) {
+        let h = 2166136261 >>> 0;
+        const txt = String(rawLabel || "").trim();
+        for (let i = 0; i < txt.length; i += 1) {
+          h ^= txt.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        base = `cat-${(h >>> 0).toString(36)}`;
+      }
+      let candidate = base;
+      let suffix = 2;
+      while (taken.has(candidate.toLowerCase())) {
+        candidate = `${base}-${suffix}`;
+        suffix += 1;
+      }
+      return candidate;
+    }
+
+    function mergeProductCategoryItems(rawList) {
+      const bySlug = new Map();
+      DEFAULT_PRODUCT_KINDS.forEach((d) => {
+        bySlug.set(d.slug, { ...d });
+      });
+      if (Array.isArray(rawList)) {
+        rawList.forEach((item) => {
+          if (!item || typeof item !== "object") return;
+          const label = String(item.label || "").trim();
+          const slug = String(item.slug || item.id || "")
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, "-")
+            .replace(/^-+|-+$/g, "");
+          if (!slug || !label) return;
+          if (bySlug.has(slug)) {
+            const builtin = bySlug.get(slug);
+            bySlug.set(slug, {
+              ...builtin,
+              label,
+              kindLabel: String(item.kindLabel || label)
+            });
+          } else {
+            bySlug.set(slug, {
+              id: slug,
+              slug,
+              label,
+              kindLabel: String(item.kindLabel || label),
+              builtin: false
+            });
+          }
+        });
+      }
+      return Array.from(bySlug.values());
+    }
+
+    categoriesList = mergeProductCategoryItems([]);
+
+    function subscribeCategorySettings() {
+      if (categoriesSettingsUnsubscribe) return;
+      const catRef = doc(db, "settings", "categories");
+      categoriesSettingsUnsubscribe = onSnapshot(
+        catRef,
+        async (snap) => {
+          if (snap.exists()) {
+            categoriesList = mergeProductCategoryItems(snap.data()?.items);
+          } else {
+            categoriesList = mergeProductCategoryItems([]);
+            if (isAdminEmail(auth.currentUser)) {
+              try {
+                await setDoc(
+                  catRef,
+                  {
+                    items: categoriesList,
+                    updatedAt: serverTimestamp(),
+                    updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+                  },
+                  { merge: true }
+                );
+              } catch (seedErr) {
+                console.warn("settings/categories seed notice:", seedErr?.code || seedErr?.message);
+              }
+            }
+          }
+          if (typeof window.handleFirebaseCategoriesUpdate === "function") {
+            window.handleFirebaseCategoriesUpdate([...categoriesList]);
+          }
+        },
+        (err) => {
+          console.error("settings/categories listener:", err?.code || "unknown", err?.message || err);
+        }
+      );
+    }
+
+    async function saveCategoryToFirestore({ label, slug } = {}) {
+      if (!isAdminEmail(auth.currentUser)) {
+        throw new Error("สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบเท่านั้นที่เพิ่มหมวดหมู่สินค้าได้");
+      }
+      const cleanLabel = String(label || "").trim();
+      if (!cleanLabel) {
+        throw new Error("กรุณากรอกชื่อหมวดหมู่");
+      }
+      const current = mergeProductCategoryItems(categoriesList);
+      if (current.some((c) => c.label.trim().toLowerCase() === cleanLabel.toLowerCase())) {
+        throw new Error(`มีหมวดหมู่ "${cleanLabel}" อยู่ในระบบแล้ว`);
+      }
+      const usedSlugs = current.map((c) => c.slug);
+      const cleanSlug = buildCategorySlug(slug, cleanLabel, usedSlugs);
+      const entry = {
+        id: cleanSlug,
+        slug: cleanSlug,
+        label: cleanLabel,
+        kindLabel: cleanLabel,
+        builtin: false
+      };
+      const nextItems = mergeProductCategoryItems([...current, entry]);
+      await setDoc(
+        doc(db, "settings", "categories"),
+        {
+          items: nextItems,
+          updatedAt: serverTimestamp(),
+          updatedBy: normalizeEmail(auth.currentUser?.email) || ADMIN_OWNER_EMAIL
+        },
+        { merge: true }
+      );
+      categoriesList = nextItems;
+      if (typeof window.handleFirebaseCategoriesUpdate === "function") {
+        window.handleFirebaseCategoriesUpdate([...categoriesList]);
+      }
+      return entry;
     }
 
     function subscribeCatalogSettings() {
@@ -1968,6 +2120,8 @@ Bangkok 10330, Thailand
       getAdminEmails: () => [...adminEmailsList],
       createPosOrder: createPosOrderTransaction,
       cancelPosOrder: cancelPosOrderTransaction,
+      saveCategory: saveCategoryToFirestore,
+      getCategories: () => [...categoriesList],
       getSheetsWebhookUrl: getSheetsWebhookUrlFromFirestore,
       saveSheetsWebhookUrl: saveSheetsWebhookUrlToFirestore
     };
@@ -2013,6 +2167,7 @@ Bangkok 10330, Thailand
     // Start live visitor, catalog, sheets & admin settings sync immediately on module load
     subscribeSiteMetrics();
     subscribeCatalogSettings();
+    subscribeCategorySettings();
     subscribeSheetsSettings();
     subscribeProducts();
     subscribeAdminSettings();
