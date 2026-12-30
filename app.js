@@ -486,9 +486,9 @@ const sizeGuideRows = [
 
 // Cumulative Spending Tier Thresholds (Confirmed/Shipped orders only)
 const MEMBER_LOYALTY_TIERS = [
-  { min: 10000, discountPct: 25, label: "Atelier Gold (ลด 25%)" },
-  { min: 5000, discountPct: 10, label: "Maison Silver (ลด 10%)" },
-  { min: 3000, discountPct: 5, label: "Club Member (ลด 5%)" }
+  { min: 10000, discountPct: 10, label: "Atelier Gold (ลด 10%)" },
+  { min: 5000, discountPct: 5, label: "Maison Silver (ลด 5%)" },
+  { min: 3000, discountPct: 3, label: "Club Member (ลด 3%)" }
 ];
 
 // ============================================================================
@@ -1062,7 +1062,7 @@ function syncGoogleAuthUI() {
           <span class="user-avatar" style="width: 36px; height: 36px;">${avatarHtml}</span>
           <div>
             <strong style="display: block; font-size: 0.92rem; color: var(--ink-strong);">เข้าสู่ระบบ Google แล้ว: ${safeName}</strong>
-            <span style="font-size: 0.8rem; color: var(--muted);">${safeEmail} · พร้อมสั่งซื้อและสะสมยอดสมาชิกรับส่วนลดสูงสุด 25%</span>
+            <span style="font-size: 0.8rem; color: var(--muted);">${safeEmail} · พร้อมสั่งซื้อและสะสมยอดสมาชิกรับส่วนลดสูงสุด 10%</span>
           </div>
         </div>
         <button type="button" class="btn-outline-sm" id="checkout-switch-account-btn">Logout / ออกจากระบบ</button>
@@ -1256,9 +1256,100 @@ document.addEventListener("click", (e) => {
 });
 
 // ============================================================================
-// 2. STOREFRONT PRODUCTS & CART
+// 2. STOREFRONT PRODUCTS, DAILY FEATURED SALE & CART
 // ============================================================================
 let sortMode = "featured";
+let dailyFeaturedSaleCache = { signature: "", map: new Map() };
+
+function getDailySaleDateKey(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function hashDailySeed(seedStr) {
+  let h = 2166136261 >>> 0;
+  const text = `FridayLabelDailySale:${seedStr}`;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createDailyPrng(seedInt) {
+  let a = seedInt >>> 0;
+  return function nextRand() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function getDailyFeaturedSaleMap(dateKey = getDailySaleDateKey()) {
+  const activePool = (Array.isArray(products) ? products : [])
+    .filter((p) => p && p.isActive !== false && Number(p.price) > 0)
+    .slice()
+    .sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+
+  const signature = `${dateKey}|${activePool.map((p) => String(p.id)).join(",")}`;
+  if (dailyFeaturedSaleCache.signature === signature) {
+    return dailyFeaturedSaleCache.map;
+  }
+
+  const map = new Map();
+  if (activePool.length > 0) {
+    const rand = createDailyPrng(hashDailySeed(dateKey));
+    const shuffled = activePool.slice();
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = shuffled[i];
+      shuffled[i] = shuffled[j];
+      shuffled[j] = tmp;
+    }
+    const saleCount = Math.min(shuffled.length, rand() < 0.5 ? 2 : 3);
+    for (let k = 0; k < saleCount; k += 1) {
+      const item = shuffled[k];
+      const discountPct = rand() < 0.5 ? 5 : 10;
+      map.set(String(item.id), discountPct);
+    }
+  }
+
+  dailyFeaturedSaleCache = { signature, map };
+  return map;
+}
+
+function getProductSalePricing(prod, dateKey = getDailySaleDateKey()) {
+  const originalPrice = Math.round(Number(prod?.price || 0));
+  if (!prod || prod.isActive === false || originalPrice <= 0) {
+    return {
+      isOnSale: false,
+      discountPct: 0,
+      originalPrice,
+      finalPrice: originalPrice
+    };
+  }
+  const saleMap = getDailyFeaturedSaleMap(dateKey);
+  const discountPct = saleMap.get(String(prod.id)) || 0;
+  if (!discountPct) {
+    return {
+      isOnSale: false,
+      discountPct: 0,
+      originalPrice,
+      finalPrice: originalPrice
+    };
+  }
+  const finalPrice = Math.max(1, Math.round(originalPrice * (1 - discountPct / 100)));
+  return {
+    isOnSale: true,
+    discountPct,
+    originalPrice,
+    finalPrice
+  };
+}
 
 function renderProducts() {
   const listEl = document.getElementById("product-list");
@@ -1282,8 +1373,11 @@ function renderProducts() {
     })
     .slice();
 
-  if (sortMode === "price-asc") filtered.sort((a, b) => a.price - b.price);
-  else if (sortMode === "price-desc") filtered.sort((a, b) => b.price - a.price);
+  if (sortMode === "price-asc") {
+    filtered.sort((a, b) => getProductSalePricing(a).finalPrice - getProductSalePricing(b).finalPrice);
+  } else if (sortMode === "price-desc") {
+    filtered.sort((a, b) => getProductSalePricing(b).finalPrice - getProductSalePricing(a).finalPrice);
+  }
 
   if (filtered.length === 0) {
     listEl.innerHTML = `<div class="glass-card panel" style="grid-column: 1 / -1; text-align: center;">ไม่พบสินค้าที่ค้นหา ลองคำอื่นหรือเลือกดูทั้งหมดได้เลยครับ</div>`;
@@ -1294,14 +1388,22 @@ function renderProducts() {
     .map((item) => {
       const totalStock = (item.sizes || []).reduce((acc, sz) => acc + getSizeStock(item, sz), 0);
       const dims = getProductImageDimensions(item);
+      const pricing = getProductSalePricing(item);
+      const badgeHtml = pricing.isOnSale
+        ? `<span class="sale-badge-top-left" aria-label="ลดราคา ${pricing.discountPct}%">-${pricing.discountPct}%</span>`
+        : "";
+      const priceHtml = pricing.isOnSale
+        ? `<s class="price-orig-strike">${formatBaht(pricing.originalPrice)}</s><strong class="price-sale-now">${formatBaht(pricing.finalPrice)}</strong>`
+        : `<span>${formatBaht(pricing.originalPrice)}</span>`;
       return `
         <article class="product-card" data-quickview="${escapeHtml(String(item.id))}" role="button" tabindex="0" aria-label="ดูรายละเอียด ${escapeHtml(item.name)}">
           <div class="product-media">
+            ${badgeHtml}
             <img src="${escapeHtml(item.image)}" alt="${escapeHtml(getProductImageAlt(item))}" width="${dims.width}" height="${dims.height}" loading="lazy" decoding="async" />
           </div>
           <div class="product-minimal-info">
             <h3>${escapeHtml(item.name)}</h3>
-            <span class="product-minimal-price">${formatBaht(item.price)}${totalStock <= 0 ? " · สินค้าหมด" : ""}</span>
+            <span class="product-minimal-price">${priceHtml}${totalStock <= 0 ? "<span class=\"price-stock-note\"> · สินค้าหมด</span>" : ""}</span>
           </div>
         </article>
       `;
@@ -1394,7 +1496,7 @@ function getCumulativeMemberTier(user = getGoogleUser()) {
       discountPct: 0,
       tierLabel: "Standard Member (0%)",
       nextThreshold: 3000,
-      nextDiscountPct: 5,
+      nextDiscountPct: 3,
       remainingToNext: 3000,
       progressPct: 0
     };
@@ -1423,15 +1525,15 @@ function getCumulativeMemberTier(user = getGoogleUser()) {
   let prevThreshold = 0;
   if (totalSpent < 3000) {
     nextThreshold = 3000;
-    nextDiscountPct = 5;
+    nextDiscountPct = 3;
     prevThreshold = 0;
   } else if (totalSpent < 5000) {
     nextThreshold = 5000;
-    nextDiscountPct = 10;
+    nextDiscountPct = 5;
     prevThreshold = 3000;
   } else if (totalSpent < 10000) {
     nextThreshold = 10000;
-    nextDiscountPct = 25;
+    nextDiscountPct = 10;
     prevThreshold = 5000;
   }
 
@@ -1455,8 +1557,10 @@ function getCumulativeMemberTier(user = getGoogleUser()) {
 
 function calculateTotals() {
   const subtotal = cart.reduce((sum, item) => {
-    const prod = products.find((p) => p.id === item.id);
-    return sum + (prod ? prod.price * item.qty : 0);
+    const prod = products.find((p) => String(p.id) === String(item.id));
+    if (!prod) return sum;
+    const pricing = getProductSalePricing(prod);
+    return sum + pricing.finalPrice * item.qty;
   }, 0);
 
   const memberTier = getCumulativeMemberTier(getGoogleUser());
@@ -1497,7 +1601,7 @@ function renderCart() {
     if (discountPct > 0) {
       tierBarTextEl.textContent = `${memberTier.tierLabel} · ยอดสะสมสำเร็จ ${formatBaht(memberTier.totalSpent)} (รับส่วนลด ${discountPct}% อัตโนมัติ)`;
     } else {
-      tierBarTextEl.textContent = `ยอดสะสมสำเร็จ ${formatBaht(memberTier.totalSpent)} · ซื้อเพิ่มอีก ${formatBaht(memberTier.remainingToNext)} เพื่อรับส่วนลด 5%`;
+      tierBarTextEl.textContent = `ยอดสะสมสำเร็จ ${formatBaht(memberTier.totalSpent)} · ซื้อเพิ่มอีก ${formatBaht(memberTier.remainingToNext)} เพื่อรับส่วนลด 3%`;
     }
   }
   const shipLabelEl = document.getElementById("summary-shipping-label");
@@ -1528,14 +1632,18 @@ function renderCart() {
     }
     return cart
       .map((item) => {
-        const prod = products.find((p) => p.id === item.id);
+        const prod = products.find((p) => String(p.id) === String(item.id));
         if (!prod) return "";
+        const pricing = getProductSalePricing(prod);
+        const unitPriceHtml = pricing.isOnSale
+          ? `<s class="price-orig-strike">${formatBaht(pricing.originalPrice)}</s> <strong class="price-sale-now">${formatBaht(pricing.finalPrice)}</strong>`
+          : `${formatBaht(pricing.originalPrice)}`;
         return `
           <div class="cart-item">
             <img src="${escapeHtml(prod.image)}" alt="${escapeHtml(getProductImageAlt(prod))}" width="52" height="64" loading="lazy" decoding="async" />
             <div class="cart-item-info">
               <div class="cart-item-title">${prod.name}</div>
-              <div class="cart-item-sub">ไซซ์ ${item.size} · ${formatBaht(prod.price)}/ชิ้น</div>
+              <div class="cart-item-sub">ไซซ์ ${item.size} · ${unitPriceHtml}/ชิ้น</div>
             </div>
             <div class="qty-controls">
               <button type="button" class="qty-btn" data-qty-pid="${item.id}" data-qty-size="${item.size}" data-delta="-1">-</button>
@@ -1859,7 +1967,7 @@ function renderCustomerOrderHistory() {
     const nextMsg =
       tier.nextThreshold !== null
         ? `ซื้อเพิ่มอีก <strong>${formatBaht(tier.remainingToNext)}</strong> เพื่อรับส่วนลด <strong>${tier.nextDiscountPct}%</strong> (ยอดสะสมคิดเฉพาะออเดอร์ที่ยืนยันแล้ว / จัดส่งแล้ว)`
-        : `คุณได้รับสิทธิ์ส่วนลดสมาชิกระดับสูงสุด <strong>25%</strong> ทุกการสั่งซื้อแล้ว`;
+        : `คุณได้รับสิทธิ์ส่วนลดสมาชิกระดับสูงสุด <strong>10%</strong> ทุกการสั่งซื้อแล้ว`;
 
     loyaltyCard.innerHTML = `
       <div class="loyalty-head">
@@ -1882,15 +1990,15 @@ function renderCustomerOrderHistory() {
       <div style="font-size: 0.82rem; color: var(--muted);">${nextMsg}</div>
       <div class="loyalty-milestones">
         <div class="loyalty-milestone ${tier.totalSpent >= 3000 ? "reached" : ""}">
-          <strong>ครบ ฿3,000 → ลด 5%</strong>
+          <strong>ครบ ฿3,000 → ลด 3%</strong>
           <span>Club Member</span>
         </div>
         <div class="loyalty-milestone ${tier.totalSpent >= 5000 ? "reached" : ""}">
-          <strong>ครบ ฿5,000 → ลด 10%</strong>
+          <strong>ครบ ฿5,000 → ลด 5%</strong>
           <span>Maison Silver</span>
         </div>
         <div class="loyalty-milestone ${tier.totalSpent >= 10000 ? "reached" : ""}">
-          <strong>ครบ ฿10,000 → ลด 25%</strong>
+          <strong>ครบ ฿10,000 → ลด 10%</strong>
           <span>Atelier Gold</span>
         </div>
       </div>
@@ -2812,7 +2920,7 @@ function renderDashboard() {
     </div>
 
     <div class="studio-box" id="dash-promo-stats-box">
-      <h4 style="margin-bottom: 6px;">สถิติส่วนลดสมาชิกสะสม (5% / 10% / 25%)</h4>
+      <h4 style="margin-bottom: 6px;">สถิติส่วนลดสมาชิกสะสม (3% / 5% / 10%)</h4>
       <div class="promo-stat-grid">
         <div class="promo-stat-card">
           <code>LOYALTY ORDERS</code>
@@ -3515,6 +3623,9 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
     const { subtotal, discount, discountPct, memberTier, shipping, total, carrier } = calculateTotals();
     const itemDetails = cart.map((c) => {
       const prod = products.find((p) => String(p.id) === String(c.id));
+      const pricing = prod
+        ? getProductSalePricing(prod)
+        : { isOnSale: false, discountPct: 0, originalPrice: 0, finalPrice: 0 };
       return {
         id: c.id,
         name: prod ? prod.name : `สินค้า #${c.id}`,
@@ -3522,7 +3633,9 @@ document.getElementById("order-form").addEventListener("submit", async (e) => {
         label: prod ? prod.label : "",
         size: c.size,
         qty: c.qty,
-        price: prod ? prod.price : 0
+        price: pricing.finalPrice,
+        originalPrice: pricing.originalPrice,
+        dailySaleDiscountPct: pricing.discountPct
       };
     });
 
@@ -3758,6 +3871,13 @@ function openProductModal(productId) {
     }
 
     const qvDims = getProductImageDimensions(p);
+    const qvPricing = getProductSalePricing(p);
+    const qvBadgeHtml = qvPricing.isOnSale
+      ? `<span class="sale-badge-top-left" aria-label="ลดราคา ${qvPricing.discountPct}%">-${qvPricing.discountPct}%</span>`
+      : "";
+    const qvPriceHtml = qvPricing.isOnSale
+      ? `<s class="price-orig-strike">${formatBaht(qvPricing.originalPrice)}</s><strong class="price-sale-now">${formatBaht(qvPricing.finalPrice)}</strong><span class="qv-sale-pill">Daily Featured -${qvPricing.discountPct}%</span>`
+      : `${formatBaht(qvPricing.originalPrice)}`;
     openModal(`
       <div class="qv-shell">
         <div class="qv-topbar">
@@ -3766,11 +3886,12 @@ function openProductModal(productId) {
         </div>
         <div class="qv-grid">
           <div class="qv-media">
+            ${qvBadgeHtml}
             <img src="${escapeHtml(p.image)}" alt="${escapeHtml(getProductImageAlt(p))}" width="${qvDims.width}" height="${qvDims.height}" decoding="async" />
           </div>
           <div class="qv-body">
             <h3 class="qv-title">${escapeHtml(p.name)}</h3>
-            <div class="qv-price">${formatBaht(p.price)}</div>
+            <div class="qv-price">${qvPriceHtml}</div>
             <p class="qv-desc">${escapeHtml(p.desc)}</p>
             <div class="qv-fabric">
               <div><strong>Fabric &amp; Care · เนื้อผ้าและการดูแลรักษา:</strong> ${escapeHtml(p.fabric)}</div>
@@ -4411,7 +4532,7 @@ function generateGroundedAnswer(rawQuery) {
     return {
       text:
         "ข้อมูลการสั่งซื้อและสิทธิ์ส่วนลดสมาชิกสะสม Friday Label:\n" +
-        "• สมาชิกสะสมยอดซื้อ (คำนวณอัตโนมัติจากออเดอร์ที่ยืนยันแล้ว/จัดส่งแล้ว): สะสมครบ ฿3,000 ลด 5% · ครบ ฿5,000 ลด 10% · ครบ ฿10,000 ลด 25%\n" +
+        "• สมาชิกสะสมยอดซื้อ (คำนวณอัตโนมัติจากออเดอร์ที่ยืนยันแล้ว/จัดส่งแล้ว): สะสมครบ ฿3,000 ลด 3% · ครบ ฿5,000 ลด 5% · ครบ ฿10,000 ลด 10%\n" +
         "• ขนส่ง: Kerry Express (1–3 วัน) และ Flash Express (1–2 วัน) ค่าส่ง ฿35 (ส่งฟรีเมื่อซื้อครบ ฿3,000)\n" +
         "• ชำระเงิน: สแกน QR Code จากหน้าสั่งซื้อ แล้วแนบสลิปโอนเงินจริงก่อนยืนยันคำสั่งซื้อ",
       actions: [{ label: "ไปหน้าสั่งซื้อ & แนบสลิป", type: "scroll", target: "#checkout" }]
@@ -4466,7 +4587,7 @@ function generateGroundedAnswer(rawQuery) {
     return {
       text:
         "Sorry, I can only answer questions based on information available on the Friday Label website.\n" +
-        "You can ask about our Boys & Girls collection, prices, sizes (2-3Y to 10-11Y), fabric details, cumulative member discounts (5% / 10% / 25%), or our Siam Paragon boutique.",
+        "You can ask about our Boys & Girls collection, prices, sizes (2-3Y to 10-11Y), fabric details, cumulative member discounts (3% / 5% / 10%), or our Siam Paragon boutique.",
       actions: [
         { label: "View Collection", type: "scroll", target: "#store" },
         { label: "Siam Paragon Map", type: "scroll", target: "#location" }
@@ -4480,7 +4601,7 @@ function generateGroundedAnswer(rawQuery) {
       "คุณสามารถสอบถามข้อมูลที่มีบนเว็บไซต์ได้ เช่น:\n" +
       "• สินค้าเด็กผู้ชาย-เด็กผู้หญิง และชุดงานแต่ง\n" +
       "• ไซซ์ (2-3Y ถึง 10-11Y) และเนื้อผ้า\n" +
-      "• ส่วนลดสมาชิกสะสม (5% / 10% / 25%) ค่าจัดส่ง และวิธีสั่งซื้อ\n" +
+      "• ส่วนลดสมาชิกสะสม (3% / 5% / 10%) ค่าจัดส่ง และวิธีสั่งซื้อ\n" +
       "• พิกัด Siam Paragon ชั้น 3 โซน Kids' Planet ครับ",
     actions: [
       { label: "ดูสินค้าทั้งหมด", type: "scroll", target: "#store" },
