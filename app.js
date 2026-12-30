@@ -2692,7 +2692,7 @@ function renderDashboard() {
   kpiEl.innerHTML = `
     <div class="kpi-card">
       <span>ยอดขายรวมจากออเดอร์จริง</span>
-      <strong>${formatBaht(totalRevenue)}</strong>
+      <strong><span class="kpi-currency">฿</span>${Number(totalRevenue || 0).toLocaleString("th-TH")}</strong>
     </div>
     <div class="kpi-card">
       <span>จำนวนออเดอร์ทั้งหมด</span>

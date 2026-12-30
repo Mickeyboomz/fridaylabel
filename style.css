@@ -991,6 +991,23 @@ nav a.active {
   margin-top: 6px;
 }
 
+#dashboard-kpis .kpi-card strong {
+  font-family: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+#dashboard-kpis .kpi-card strong .kpi-currency {
+  display: inline;
+  font-size: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  font-weight: 500;
+  margin-right: 0.2em;
+}
+
 .dash-charts {
   display: grid;
   grid-template-columns: 1fr 1fr;
