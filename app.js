@@ -1184,10 +1184,9 @@ function navigateTo(pageId, scrollTarget = null, updateHash = true) {
     }
   }
   if (document.getElementById("ai-chat-window")?.classList.contains("open")) {
-    document.getElementById("ai-chat-window")?.classList.remove("open");
-    document.documentElement.classList.remove("chat-modal-open");
-    document.body.classList.remove("chat-modal-open");
-    document.getElementById("mobile-nav-chat")?.classList.remove("active");
+    if (typeof closeAiChat === "function") {
+      closeAiChat({ restoreScroll: false });
+    }
   }
   document.querySelectorAll(".page-view").forEach((view) => {
     view.classList.toggle("active", view.dataset.page === targetPage);
@@ -4107,21 +4106,73 @@ document.getElementById("open-cloud-config-btn")?.addEventListener("click", open
 const aiWindow = document.getElementById("ai-chat-window");
 const aiMessages = document.getElementById("ai-messages");
 const aiInput = document.getElementById("ai-chat-input");
+let savedChatScrollY = 0;
+
+function syncAiChatViewport() {
+  if (!aiWindow) return;
+  if (window.innerWidth > 768 || !aiWindow.classList.contains("open")) {
+    aiWindow.style.height = "";
+    aiWindow.style.top = "";
+    aiWindow.style.bottom = "";
+    return;
+  }
+  const vv = window.visualViewport;
+  if (vv) {
+    aiWindow.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+    aiWindow.style.height = `${Math.round(vv.height)}px`;
+    aiWindow.style.bottom = "auto";
+  } else {
+    aiWindow.style.top = "0px";
+    aiWindow.style.height = "";
+    aiWindow.style.bottom = "0px";
+  }
+  if (aiMessages) {
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+  }
+}
 
 function openAiChat() {
+  if (window.innerWidth <= 768 && !document.body.classList.contains("chat-modal-open")) {
+    savedChatScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.top = `-${savedChatScrollY}px`;
+  }
   aiWindow.classList.add("open");
   document.documentElement.classList.add("chat-modal-open");
   document.body.classList.add("chat-modal-open");
   document.getElementById("mobile-nav-chat")?.classList.add("active");
-  aiInput.focus();
+  syncAiChatViewport();
+  if (window.innerWidth > 768) {
+    aiInput.focus();
+  }
 }
 
-function closeAiChat() {
+function closeAiChat(opts = {}) {
+  const restoreScroll = opts.restoreScroll !== false;
   aiWindow.classList.remove("open");
+  aiWindow.style.height = "";
+  aiWindow.style.top = "";
+  aiWindow.style.bottom = "";
   document.documentElement.classList.remove("chat-modal-open");
   document.body.classList.remove("chat-modal-open");
+  document.body.style.top = "";
   document.getElementById("mobile-nav-chat")?.classList.remove("active");
+  if (restoreScroll && savedChatScrollY > 0) {
+    window.scrollTo(0, savedChatScrollY);
+  }
+  savedChatScrollY = 0;
 }
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncAiChatViewport);
+  window.visualViewport.addEventListener("scroll", syncAiChatViewport);
+}
+aiInput?.addEventListener("focus", () => {
+  setTimeout(syncAiChatViewport, 80);
+  setTimeout(syncAiChatViewport, 280);
+});
+aiInput?.addEventListener("blur", () => {
+  setTimeout(syncAiChatViewport, 120);
+});
 
 document.getElementById("ai-chat-launcher").addEventListener("click", () => {
   aiWindow.classList.contains("open") ? closeAiChat() : openAiChat();
