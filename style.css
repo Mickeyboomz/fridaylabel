@@ -3926,6 +3926,14 @@ footer {
 }
 
 @media (max-width: 768px) {
+  .hero-editorial-title {
+    font-size: clamp(1.3rem, 5.2vw, 1.55rem);
+    text-wrap: balance;
+  }
+  .section-title {
+    font-size: clamp(1.22rem, 4.6vw, 1.55rem);
+    text-wrap: balance;
+  }
   body {
     display: flex;
     flex-direction: column;
