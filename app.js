@@ -3150,7 +3150,7 @@ function openProductEditorModal(productId = null) {
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       <h3>${existing ? `แก้ไขสินค้า #${escapeHtml(String(existing.id))}` : "เพิ่มสินค้าใหม่ลง Firestore"}</h3>
-      <button type="button" class="btn-outline-sm" id="pe-close-btn">ปิด</button>
+      <button type="button" class="btn-outline-sm" id="pe-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
     </div>
     <form id="product-editor-form">
       <div class="form-group">
@@ -3227,7 +3227,9 @@ function openProductEditorModal(productId = null) {
         </div>
       </div>
     </form>
-  `);
+  `,
+    { disableBackdropClose: true }
+  );
 
   const peImageInput = document.getElementById("pe-image");
   const peFileInput = document.getElementById("pe-image-file");
@@ -3308,8 +3310,35 @@ function openProductEditorModal(productId = null) {
     }
   });
 
-  document.getElementById("pe-close-btn")?.addEventListener("click", closeModal);
-  document.getElementById("pe-cancel-btn")?.addEventListener("click", closeModal);
+  const editorFieldIds = [
+    "pe-name",
+    "pe-category",
+    "pe-kind",
+    "pe-price",
+    "pe-wedding",
+    "pe-sizes",
+    "pe-fabric",
+    "pe-image",
+    "pe-desc"
+  ];
+  const getEditorSnapshot = () =>
+    editorFieldIds.map((fid) => String(document.getElementById(fid)?.value ?? ""));
+  const initialEditorSnapshot = getEditorSnapshot();
+  const hasUnsavedEditorChanges = () => {
+    const cur = getEditorSnapshot();
+    return cur.some((val, idx) => val !== initialEditorSnapshot[idx]);
+  };
+  const handleEditorCloseRequest = () => {
+    if (hasUnsavedEditorChanges()) {
+      if (!confirm("มีการกรอกหรือแก้ไขข้อมูลสินค้าที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างนี้หรือไม่?")) {
+        return;
+      }
+    }
+    closeModal();
+  };
+
+  document.getElementById("pe-close-btn")?.addEventListener("click", handleEditorCloseRequest);
+  document.getElementById("pe-cancel-btn")?.addEventListener("click", handleEditorCloseRequest);
   document.getElementById("pe-delete-btn")?.addEventListener("click", async () => {
     if (!existing) return;
     if (!isAdminAuthenticated()) {
@@ -3684,18 +3713,27 @@ document.getElementById("track-order-btn").addEventListener("click", async () =>
 // Modal helpers
 const modalBackdrop = document.getElementById("app-modal");
 const modalContent = document.getElementById("app-modal-content");
+let modalBackdropClosable = true;
 
-function openModal(html) {
+function openModal(html, opts = {}) {
+  modalBackdropClosable = opts?.disableBackdropClose !== true;
+  if (modalBackdrop) {
+    modalBackdrop.dataset.staticBackdrop = opts?.disableBackdropClose ? "true" : "false";
+  }
   modalContent.innerHTML = html;
   modalBackdrop.classList.add("open");
 }
 
 function closeModal() {
+  modalBackdropClosable = true;
+  if (modalBackdrop) {
+    delete modalBackdrop.dataset.staticBackdrop;
+  }
   modalBackdrop.classList.remove("open");
 }
 
 modalBackdrop.addEventListener("click", (e) => {
-  if (e.target === modalBackdrop) closeModal();
+  if (e.target === modalBackdrop && modalBackdropClosable) closeModal();
 });
 
 function openProductModal(productId) {
